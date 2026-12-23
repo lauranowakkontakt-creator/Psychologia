@@ -94,6 +94,10 @@ Lint i testy je pomijają, a `npm run check` czyści je na starcie (`npm run cle
 - Historia powtórek trzyma się identyfikatora fiszki (ścieżka + skrót pytania). Po przeniesieniu notatki albo poprawce
   pytania przepina ją `reconcileSrs` (`src/lib/srs.js`): to samo pytanie pod nową ścieżką albo ta sama odpowiedź w tej samej
   notatce. Zmiana pytania i odpowiedzi naraz = nowa fiszka — poprawiaj jedno na raz.
+- Ocena fiszki przed terminem nie wydłuża odstępu (`grade` w `src/lib/srs.js`); „Popraw poprzednią ocenę” liczy ocenę od wpisu
+  sprzed pomyłki (`withEntry`), nie zapisuje samego cofnięcia — przegrałoby w synchronizacji z późniejszą oceną z chmury.
+- Synchronizacja: funkcja łącząca w `SYNCED` musi dawać na każdym urządzeniu ten sam wynik, także przy remisie (`tieBreak`),
+  a o wysyłce decyduje `needsUpload` — inaczej dwa telefony odsyłają sobie dane bez końca (pilnuje `test/sync.test.js`).
 - Kopia zapasowa danych nauki: „Postęp” -> „Pobierz kopię” / „Wczytaj kopię” (`src/lib/backup.js`). Nieudany zapis albo
   odrzucona synchronizacja pokazują pasek z ostrzeżeniem (`reportProblem` w `src/store.js`) — nie łykaj takich błędów po cichu.
 - Wylogowanie czyści z urządzenia dane nauki i notatki z pamięci podręcznej (`signOut` w `src/source/firebase.js`).

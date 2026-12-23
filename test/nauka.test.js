@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { allTopics, buildTree } from '../src/lib/content.js'
 import { allCards, cardGroup, extractCards, hashText, reviewSection } from '../src/lib/flashcards.js'
-import { cardStats, dayNumber, dueCards, grade, mergeSrs, NEW_PER_DAY, previewInterval, reconcileSrs } from '../src/lib/srs.js'
+import { cardStats, dayNumber, dueCards, grade, mergeSrs, NEW_PER_DAY, previewInterval, reconcileSrs, withEntry } from '../src/lib/srs.js'
 import { examGroups, examResult, pickQuestions, seededRandom } from '../src/lib/exam.js'
 import { isRead, markRead, mergeRead, progressRows } from '../src/lib/progress.js'
 import { loadContentFiles } from './helpers.js'
@@ -72,11 +72,11 @@ test('powtórki: dobra odpowiedź wydłuża odstęp, „Nie wiem” wraca jutro'
   let s = grade({}, 'a', 2, NOW)
   assert.equal(s.a.interval, 2)
   assert.equal(s.a.due, dayNumber(NOW) + 2)
-  s = grade(s, 'a', 2, NOW + DAY)
+  s = grade(s, 'a', 2, NOW + 2 * DAY)
   assert.equal(s.a.interval, 6)
-  s = grade(s, 'a', 2, NOW + 7 * DAY)
+  s = grade(s, 'a', 2, NOW + 8 * DAY)
   assert.equal(s.a.interval, 15)
-  s = grade(s, 'a', 0, NOW + 22 * DAY)
+  s = grade(s, 'a', 0, NOW + 23 * DAY)
   assert.equal(s.a.interval, 1)
   assert.equal(s.a.reps, 0)
   assert.equal(s.a.lapses, 1)
@@ -86,8 +86,39 @@ test('powtórki: dobra odpowiedź wydłuża odstęp, „Nie wiem” wraca jutro'
 
 test('powtórki: „Łatwo” daje dłuższy odstęp niż „Trudne”', () => {
   assert.ok(previewInterval({}, 'a', 3, NOW) > previewInterval({}, 'a', 1, NOW))
-  const s = grade(grade({}, 'a', 2, NOW), 'a', 2, NOW + DAY)
-  assert.ok(previewInterval(s, 'a', 3, NOW + 7 * DAY) > previewInterval(s, 'a', 1, NOW + 7 * DAY))
+  const s = grade(grade({}, 'a', 2, NOW), 'a', 2, NOW + 2 * DAY)
+  assert.ok(previewInterval(s, 'a', 3, NOW + 8 * DAY) > previewInterval(s, 'a', 1, NOW + 8 * DAY))
+})
+
+test('powtórki przed terminem: klikanie „Dobrze” kilka razy dziennie nie robi z fiszki opanowanej', () => {
+  let s = grade({}, 'a', 2, NOW)
+  for (let i = 1; i <= 5; i++) s = grade(s, 'a', 2 + (i % 2), NOW + i * 60000)
+  assert.equal(s.a.interval, 2)
+  assert.equal(s.a.reps, 1)
+  assert.equal(s.a.last, NOW + 5 * 60000)
+  // Podpis pod oceną mówi, kiedy fiszka naprawdę wróci.
+  assert.equal(previewInterval(s, 'a', 3, NOW + DAY), 1)
+})
+
+test('powtórki: „Nie wiem” przed terminem działa, ale kolejne tego samego dnia już nie dokładają kary', () => {
+  let s = grade(grade({}, 'a', 2, NOW), 'a', 2, NOW + 2 * DAY)
+  s = grade(s, 'a', 0, NOW + 3 * DAY)
+  assert.deepEqual([s.a.interval, s.a.reps, s.a.lapses, s.a.ease], [1, 0, 1, 2.3])
+  s = grade(s, 'a', 0, NOW + 3 * DAY + 60000)
+  assert.deepEqual([s.a.lapses, s.a.ease], [1, 2.3])
+  // Druga próba w tej samej serii udana — i tak wraca jutro.
+  s = grade(s, 'a', 2, NOW + 3 * DAY + 120000)
+  assert.equal(s.a.due, dayNumber(NOW) + 4)
+})
+
+test('poprawiona ocena liczy się od stanu sprzed pomyłki', () => {
+  const before = grade(grade({}, 'a', 2, NOW), 'a', 2, NOW + 2 * DAY)
+  const wrong = grade(before, 'a', 0, NOW + 8 * DAY)
+  const fixed = grade(withEntry(wrong, 'a', before.a), 'a', 2, NOW + 8 * DAY + 5000)
+  assert.equal(fixed.a.interval, 15)
+  assert.equal(fixed.a.lapses, 0)
+  assert.ok(fixed.a.last > wrong.a.last)
+  assert.deepEqual(withEntry({ a: 1, b: 2 }, 'a', undefined), { b: 2 })
 })
 
 test('powtórki na dziś: zaległe najpierw, potem nowe do dziennego limitu', () => {

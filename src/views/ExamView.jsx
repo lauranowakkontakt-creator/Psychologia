@@ -29,12 +29,14 @@ export function ExamView() {
 
   const available = chosen.length ? groups.filter((g) => chosen.includes(g.name)).reduce((n, g) => n + g.count, 0) : cards.length
 
-  const start = () => {
-    setQuestions(pickQuestions(cards, chosen, size))
+  const begin = (list) => {
+    setQuestions(list)
     setAnswers({})
     setPos(0)
     setShown(false)
+    window.scrollTo(0, 0)
   }
+  const start = () => begin(pickQuestions(cards, chosen, size))
 
   const answer = (knew) => {
     setAnswers((a) => ({ ...a, [questions[pos].id]: knew }))
@@ -134,8 +136,13 @@ export function ExamView() {
           </section>
         )}
 
+        {result.missed.length > 0 && (
+          <button type="button" className="btn-accent wide-btn exam-again" onClick={() => begin(pickQuestions(result.missed, [], result.missed.length))}>
+            Powtórz to, co nie weszło ({result.missed.length})
+          </button>
+        )}
         <div className="error-actions">
-          <button type="button" className="btn-accent wide-btn" onClick={start}>Nowy zestaw</button>
+          <button type="button" className={result.missed.length ? 'text-link' : 'btn-accent wide-btn'} onClick={start}>Nowy zestaw</button>
           <button type="button" className="text-link" onClick={() => setQuestions(null)}>Zmień zakres</button>
         </div>
       </>

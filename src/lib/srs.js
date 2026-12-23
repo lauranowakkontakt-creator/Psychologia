@@ -11,6 +11,7 @@
 //   a        – skrót odpowiedzi; po nim historia wraca do fiszki, gdy poprawisz pytanie (reconcileSrs).
 // Fiszka bez wpisu jest nowa.
 
+import { sameValue, tieBreak } from './compare.js'
 import { hashText } from './flashcards.js'
 
 export const SRS_KEY = 'psycho-srs'
@@ -35,9 +36,18 @@ export function dayNumber(time = Date.now()) {
   return Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())) / DAY)
 }
 
+// Fiszka oceniona przed terminem (powtórka z jednej notatki, „Powtórz jeszcze”, druga próba
+// tego samego dnia): dobra odpowiedź nie zmienia terminu — inaczej cztery kliknięcia pod rząd
+// robiły z nowej fiszki „opanowaną”. „Nie wiem” liczy się zawsze, ale raz dziennie.
 export function grade(state, id, value, now = Date.now()) {
   const safe = state && typeof state === 'object' ? state : {}
-  const prev = safe[id] || { interval: 0, ease: START_EASE, reps: 0, lapses: 0 }
+  const today = dayNumber(now)
+  const known = safe[id]
+  if (known && known.due > today) {
+    const failedToday = known.reps === 0 && dayNumber(known.last || 0) === today
+    if (value > 0 || failedToday) return { ...safe, [id]: { ...known, last: now } }
+  }
+  const prev = known || { interval: 0, ease: START_EASE, reps: 0, lapses: 0 }
   let { interval, ease, reps, lapses } = prev
 
   if (value === 0) {
@@ -57,7 +67,7 @@ export function grade(state, id, value, now = Date.now()) {
   }
 
   const entry = {
-    due: dayNumber(now) + interval,
+    due: today + interval,
     interval,
     ease: Math.round(ease * 100) / 100,
     reps,
@@ -110,14 +120,30 @@ export function cardStats(cards, state, now = Date.now()) {
 
 // Za ile dni wróci fiszka po danej ocenie — podpis pod przyciskiem.
 export function previewInterval(state, id, value, now = Date.now()) {
-  return grade(state, id, value, now)[id].interval
+  return grade(state, id, value, now)[id].due - dayNumber(now)
+}
+
+// Stan z cofniętą oceną jednej fiszki: `entry` to jej wpis sprzed oceny (brak = była nowa).
+// Służy tylko do policzenia nowej oceny — zapisanie samego cofnięcia przegrałoby
+// w synchronizacji z późniejszą, błędną oceną z chmury.
+export function withEntry(state, id, entry) {
+  const out = { ...(state || {}) }
+  if (entry) out[id] = entry
+  else delete out[id]
+  return out
 }
 
 // Łączenie stanu z dwóch urządzeń: dla każdej fiszki wygrywa nowsza ocena.
 export function mergeSrs(a, b) {
   const out = { ...(a || {}) }
   for (const [id, entry] of Object.entries(b || {})) {
-    if (!out[id] || (entry.last || 0) > (out[id].last || 0)) out[id] = entry
+    const mine = out[id]
+    const diff = (entry?.last || 0) - (mine?.last || 0)
+    if (!mine || diff > 0) out[id] = entry
+    else if (diff === 0 && !sameValue(mine, entry)) {
+      // Ta sama ocena: wpis ze skrótem odpowiedzi jest pełniejszy.
+      out[id] = Boolean(mine.a) === Boolean(entry?.a) ? tieBreak(mine, entry) : mine.a ? mine : entry
+    }
   }
   return out
 }
@@ -133,30 +159,36 @@ export function reconcileSrs(state, cards) {
   if (!state || typeof state !== 'object' || Array.isArray(state)) return state
   const out = { ...state }
   let changed = false
-  const freeBySuffix = new Map()
-  const freeByAnswer = new Map()
-  const push = (map, key, card) => map.set(key, [...(map.get(key) || []), card])
   const known = new Set()
   for (const card of cards) {
     known.add(card.id)
-    const a = hashText(card.answer)
     const entry = out[card.id]
-    if (entry) {
-      if (entry.a !== a) {
-        out[card.id] = { ...entry, a }
-        changed = true
-      }
-    } else {
-      push(freeBySuffix, card.id.slice(card.id.lastIndexOf('#')), card)
-      push(freeByAnswer, `${card.path}|${a}`, card)
+    if (!entry) continue
+    const a = answerHash(card)
+    if (entry.a !== a) {
+      out[card.id] = { ...entry, a }
+      changed = true
     }
   }
   // Najświeższe wpisy pierwsze — gdy po synchronizacji wróci stary duplikat, wygrywa nowszy.
   const orphans = Object.keys(state)
     .filter((id) => !known.has(id) && id.includes('#') && state[id] && typeof state[id] === 'object')
     .sort((x, y) => (state[y].last || 0) - (state[x].last || 0))
+  // Zwykle nie ma czego przepinać — wtedy nie układamy tysięcy fiszek przy każdej ocenie.
+  if (!orphans.length) return changed ? out : state
+
+  const freeBySuffix = new Map()
+  const freeByAnswer = new Map()
+  const push = (map, key, card) => {
+    if (map.has(key)) map.get(key).push(card)
+    else map.set(key, [card])
+  }
+  for (const card of cards) {
+    if (out[card.id]) continue
+    push(freeBySuffix, card.id.slice(card.id.lastIndexOf('#')), card)
+    push(freeByAnswer, `${card.path}|${answerHash(card)}`, card)
+  }
   for (const id of orphans) {
-    if (!id.includes('#')) continue
     const cut = id.lastIndexOf('#')
     const entry = state[id]
     const only = (list) => (list || []).filter((c) => !out[c.id])
@@ -164,9 +196,20 @@ export function reconcileSrs(state, cards) {
     const edited = entry.a ? only(freeByAnswer.get(`${id.slice(0, cut)}|${entry.a}`)) : []
     const target = moved.length === 1 ? moved[0] : edited.length === 1 ? edited[0] : null
     if (!target) continue
-    out[target.id] = { ...entry, a: hashText(target.answer) }
+    out[target.id] = { ...entry, a: answerHash(target) }
     delete out[id]
     changed = true
   }
   return changed ? out : state
+}
+
+// Skrót odpowiedzi liczony raz na fiszkę — reconcileSrs działa po każdej ocenie.
+const answerHashes = new WeakMap()
+function answerHash(card) {
+  let hash = answerHashes.get(card)
+  if (hash === undefined) {
+    hash = hashText(card.answer)
+    answerHashes.set(card, hash)
+  }
+  return hash
 }

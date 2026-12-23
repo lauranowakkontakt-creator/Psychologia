@@ -334,6 +334,22 @@ test.describe('Nauka', () => {
     expect(saved).toBe(1)
   })
 
+  test('powtórki: pomyłkę w ocenie da się poprawić', async ({ page }) => {
+    await open(page, 'powtorki')
+    const question = await page.locator('.flashcard-q').textContent()
+    await page.getByRole('button', { name: 'Pokaż odpowiedź' }).click()
+    await page.getByRole('button', { name: /^Nie wiem/ }).click()
+    await expect(page.locator('.flashcard-meta')).toContainText(/^2 \/ \d+/)
+    const fix = page.getByRole('button', { name: 'Popraw poprzednią ocenę' })
+    expect((await fix.boundingBox()).height).toBeGreaterThanOrEqual(44)
+    await fix.click()
+    await expect(page.locator('.flashcard-q')).toHaveText(question)
+    await page.getByRole('button', { name: /^Łatwo/ }).click()
+    await expect(page.locator('.flashcard-meta')).toContainText(/^2 \/ \d+/)
+    const saved = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('psycho-srs'))))
+    expect(saved.map((s) => [s.interval, s.reps, s.lapses])).toEqual([[4, 1, 0]])
+  })
+
   test('start, powtórki i postęp pokazują tę samą liczbę fiszek na dziś', async ({ page }) => {
     await open(page, 'powtorki')
     const today = (await page.locator('.page-sub').textContent()).match(/na dziś (\d+)/)[1]
@@ -371,6 +387,10 @@ test.describe('Nauka', () => {
     }
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('70%')
     await expect(page.locator('.home-block', { hasText: 'Do powtórki' }).locator('li')).not.toHaveCount(0)
+
+    // Tylko te trzy, które nie weszły, jeszcze raz.
+    await page.getByRole('button', { name: 'Powtórz to, co nie weszło (3)' }).click()
+    await expect(page.locator('.eyebrow')).toHaveText('Egzamin · 1 / 3')
   })
 
   test('postęp: przeczytana notatka liczy się w swoim przedmiocie', async ({ page }) => {
@@ -380,6 +400,26 @@ test.describe('Nauka', () => {
     await expect.poll(() => page.evaluate((p) => JSON.parse(localStorage.getItem('psycho-read') || '{}')[p] || 0, t.path)).toBeGreaterThan(0.9)
     await open(page, 'postep')
     await expect(page.locator('.stat-tile').first()).toContainText(/1 z \d+/)
+  })
+
+  test('postęp: przewinięcie do końca i od razu następny temat też się liczy', async ({ page }) => {
+    const t = topics.find((x) => siblings(tree, x).next)
+    test.skip(!t, 'potrzebne dwa tematy w jednej sekcji')
+    const next = siblings(tree, t).next
+    await open(page, t.path)
+    await expect(page.locator('.note-title')).toHaveText(t.title)
+    await page.evaluate(() => new Promise((resolve) => {
+      window.addEventListener('scroll', () => {
+        document.querySelector('.bar-next').click()
+        resolve()
+      }, { once: true })
+      window.scrollTo(0, document.documentElement.scrollHeight)
+    }))
+    await expect(page.locator('.note-title')).toHaveText(next.title)
+    await page.waitForTimeout(600)
+    const read = await page.evaluate(() => JSON.parse(localStorage.getItem('psycho-read') || '{}'))
+    expect(read[t.path]).toBeGreaterThan(0.9)
+    expect(read[next.path] || 0).toBeLessThan(0.9)
   })
 
   test('mapa powiązań: kompendia z linkami do powiązanych tematów', async ({ page }) => {

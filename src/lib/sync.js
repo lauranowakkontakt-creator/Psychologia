@@ -10,6 +10,7 @@
 import { BOOKMARKS_KEY, RECENT_KEY, RECENT_MAX } from './prefs.js'
 import { mergeRead, READ_KEY } from './progress.js'
 import { mergeSrs, SRS_KEY } from './srs.js'
+import { sameValue } from './compare.js'
 import { HIGHLIGHTS_KEY, mergeByPath, NOTES_KEY } from './annotations.js'
 
 export function mergeRecent(a, b) {
@@ -21,7 +22,7 @@ export function mergeRecent(a, b) {
       ? { path: e.path, at: Math.max(prev.at || 0, e.at || 0), progress: Math.max(prev.progress || 0, e.progress || 0) }
       : e)
   }
-  return [...byPath.values()].sort((x, y) => (y.at || 0) - (x.at || 0)).slice(0, RECENT_MAX)
+  return [...byPath.values()].sort((x, y) => (y.at || 0) - (x.at || 0) || (x.path < y.path ? -1 : 1)).slice(0, RECENT_MAX)
 }
 
 const newer = (local, remote, localAt, remoteAt) => ((remoteAt || 0) > (localAt || 0) ? remote : local)
@@ -43,7 +44,16 @@ export function mergeValue(key, local, remote, localAt, remoteAt) {
   return merge(local, remote, localAt, remoteAt)
 }
 
-// Porównanie po treści — żeby nie wysyłać do chmury tego, co już tam jest.
-export function sameValue(a, b) {
-  return JSON.stringify(a) === JSON.stringify(b)
+// Czy wartość z urządzenia warto wysłać, czy w chmurze jest już to samo.
+// Skrót odpowiedzi `a` w fiszkach każde urządzenie liczy samo ze swojej wersji notatek
+// (reconcileSrs) — gdyby sama jego zmiana była powodem do wysyłki, telefon z nowymi
+// i telefon ze starymi notatkami poprawiałyby się nawzajem bez końca.
+export function needsUpload(key, local, remote) {
+  if (key !== SRS_KEY) return !sameValue(local, remote)
+  return !sameValue(withoutHashes(local), withoutHashes(remote))
+}
+
+function withoutHashes(state) {
+  if (!state || typeof state !== 'object') return state
+  return Object.fromEntries(Object.entries(state).map(([id, e]) => [id, e && e.a ? { ...e, a: true } : e]))
 }

@@ -5,6 +5,8 @@
 // Zaznaczenie pamięta sam cytat, nie pozycję w HTML-u — po poprawce notatki
 // wraca tam, gdzie ten tekst nadal jest, a jeśli zniknął, po prostu się nie pokazuje.
 
+import { sameValue, tieBreak } from './compare.js'
+
 export const NOTES_KEY = 'psycho-notes'
 export const HIGHLIGHTS_KEY = 'psycho-highlights'
 
@@ -65,7 +67,10 @@ export function annotatedPaths(notes, highlights) {
 export function mergeByPath(a, b) {
   const out = { ...asMap(a) }
   for (const [path, entry] of Object.entries(asMap(b))) {
-    if (!out[path] || (entry?.at || 0) > (out[path].at || 0)) out[path] = entry
+    const mine = out[path]
+    const diff = (entry?.at || 0) - (mine?.at || 0)
+    if (!mine || diff > 0) out[path] = entry
+    else if (diff === 0 && !sameValue(mine, entry)) out[path] = tieBreak(mine, entry)
   }
   return out
 }

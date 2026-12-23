@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { allTopics, buildTree } from '../src/lib/content.js'
 import { backlinks, buildLinkGraph, compendiumMap, linkTargets } from '../src/lib/links.js'
 import { legacyPath } from '../src/lib/route.js'
-import { MAX_CHUNK, speechChunks } from '../src/lib/speech.js'
+import { MAX_CHUNK, readableBlocks, speechChunks } from '../src/lib/speech.js'
 import { parseGitAdded, recentlyAdded } from '../src/lib/added.js'
 import { addHighlight, annotatedPaths, highlightsFor, mergeByPath, noteText, removeHighlight, setNote } from '../src/lib/annotations.js'
 import { findQuote, splitRanges } from '../src/lib/textRanges.js'
@@ -47,6 +47,18 @@ test('czytanie na głos: zdania sklejone do limitu, długie zdanie pocięte', ()
   assert.ok(parts.every((p) => p.length <= MAX_CHUNK), parts.map((p) => p.length).join(','))
   assert.equal(parts.join(' ').replace(/\s+/g, ' '), `Krótkie. ${long}`)
   assert.deepEqual(speechChunks('  '), [])
+})
+
+test('czytanie na głos: nie gubi tekstu przy zagnieżdżonej liście ani ramek z samego <div>', () => {
+  const text = (s) => ({ nodeType: 3, nodeValue: s })
+  const el = (tagName, cls, ...childNodes) => ({ nodeType: 1, tagName, getAttribute: () => cls, childNodes })
+  const root = el('DIV', '',
+    el('UL', '', el('LI', '', text('Objawy '), el('STRONG', '', text('osiowe')), el('UL', '', el('LI', '', text('smutek'))))),
+    el('DIV', 'callout', text('Pamiętaj'), el('BR', ''), text('o śnie')),
+    el('DIV', 'step', el('SPAN', 'step-name', text('Szok')), text('trwa krótko.')),
+    el('svg', '', el('text', '', text('napis na rysunku'))),
+  )
+  assert.deepEqual(readableBlocks(root), ['Objawy osiowe.', 'smutek.', 'Pamiętaj o śnie.', 'Szok.', 'trwa krótko.'])
 })
 
 test('ostatnio dodane: data z gita przechodzi przez przeniesienia, usunięte znikają', () => {

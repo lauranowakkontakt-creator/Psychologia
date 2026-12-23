@@ -14,12 +14,17 @@ const ContentContext = createContext(null)
 export function buildContent({ files, added }) {
   const tree = buildTree(files, added)
   const topics = allTopics(tree)
+  let index = null
   return {
     tree,
     // Tematy z `trail` (nazwy sekcji od góry) — po kolei i po ścieżce.
     topics,
     topicByPath: new Map(topics.map((t) => [t.path, t])),
-    searchIndex: buildIndex(tree),
+    // Indeks dopiero przy pierwszym wejściu do wyszukiwarki — start aplikacji na niego nie czeka.
+    get searchIndex() {
+      index ??= buildIndex(tree)
+      return index
+    },
     cards: allCards(tree),
     links: buildLinkGraph(tree, legacyPath),
   }

@@ -49,3 +49,39 @@ function splitLong(sentence, max) {
 
 // Szybkości czytania przełączane przyciskiem.
 export const SPEECH_RATES = [1, 1.25, 1.5, 0.85]
+
+// Tekst notatki podzielony na bloki (akapit, punkt listy, komórka, ramka…), każdy zakończony
+// znakiem przestankowym, żeby syntezator zrobił pauzę. Idzie po drzewie elementów, więc nie gubi
+// tekstu, który stoi obok zagnieżdżonej listy albo wprost w ramce <div>. Rysunki SVG pomija.
+const INLINE = new Set(['A', 'ABBR', 'B', 'CODE', 'DEL', 'EM', 'I', 'MARK', 'S', 'SMALL', 'SPAN', 'STRONG', 'SUB', 'SUP', 'U'])
+// Podpisy w rysunkach bywają <span>-ami, ale czyta się je jako osobne zdanie.
+const LABEL = /\bstep-name\b|\bfig-title\b/
+
+export function readableBlocks(root) {
+  const out = []
+  let buf = ''
+  const flush = () => {
+    const t = buf.replace(/\s+/g, ' ').trim()
+    buf = ''
+    if (t) out.push(/[.!?:;]$/.test(t) ? t : `${t}.`)
+  }
+  const walk = (node) => {
+    for (const child of node.childNodes) {
+      if (child.nodeType === 3) buf += child.nodeValue
+      if (child.nodeType !== 1) continue
+      const tag = child.tagName.toUpperCase()
+      if (tag === 'SVG') continue
+      if (tag === 'BR') {
+        buf += ' '
+        continue
+      }
+      const block = !INLINE.has(tag) || LABEL.test(child.getAttribute?.('class') || '')
+      if (block) flush()
+      walk(child)
+      if (block) flush()
+    }
+  }
+  walk(root)
+  flush()
+  return out
+}

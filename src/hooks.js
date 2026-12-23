@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { addRecent, BOOKMARKS_KEY, RECENT_KEY, setProgress, TEXT_SIZE_KEY, TEXT_SIZES, textSizeIndex, toggleBookmark } from './lib/prefs.js'
 import { markRead, READ_KEY } from './lib/progress.js'
 import { SRS_KEY } from './lib/srs.js'
@@ -19,27 +19,42 @@ export function useReadingHistory(path) {
     setRecent((list) => addRecent(list, path, Date.now()))
   }, [path, setRecent])
 
-  useEffect(() => {
+  // useLayoutEffect: sprzątanie musi zdążyć, zanim przewinięcie nowego ekranu
+  // policzyłoby się tej notatce.
+  useLayoutEffect(() => {
     let timer = null
-    const save = () => {
+    let progress = null
+    const measure = () => {
       const max = document.documentElement.scrollHeight - window.innerHeight
-      const progress = max > 0 ? window.scrollY / max : 1
+      progress = max > 0 ? window.scrollY / max : 1
+    }
+    const save = () => {
+      clearTimeout(timer)
+      if (progress === null) return
       setRecent((list) => setProgress(list, path, progress))
       setRead((map) => markRead(map, path, progress))
+      progress = null
     }
     const onScroll = () => {
+      measure()
       clearTimeout(timer)
       timer = setTimeout(save, PROGRESS_SAVE_DELAY)
     }
     window.addEventListener('scroll', onScroll, { passive: true })
     // Krótka notatka mieści się na ekranie bez przewijania — od razu przeczytana.
     const fits = setTimeout(() => {
-      if (document.documentElement.scrollHeight <= window.innerHeight + 1) save()
+      if (document.documentElement.scrollHeight <= window.innerHeight + 1) {
+        measure()
+        save()
+      }
     }, PROGRESS_SAVE_DELAY)
+    window.addEventListener('pagehide', save)
     return () => {
-      clearTimeout(timer)
+      // Przewinięcie do końca i od razu „następny temat” też się liczy.
+      save()
       clearTimeout(fits)
       window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('pagehide', save)
     }
   }, [path, setRecent, setRead])
 }

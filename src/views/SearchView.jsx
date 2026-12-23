@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useContent } from '../content.jsx'
 import { search } from '../lib/search.js'
 import { SEARCH_PATH, toHash } from '../lib/route.js'
@@ -6,12 +6,18 @@ import { Topbar } from '../components/Topbar.jsx'
 import { TopicRow } from '../components/TopicRow.jsx'
 import { CloseIcon, SearchIcon } from '../components/Icon.jsx'
 
+// Tyle wyników pokazujemy; gdy jest ich więcej, mówimy o tym zamiast udawać komplet.
+const LIMIT = 50
+
 export function SearchView({ initialQuery, onQueryChange }) {
   const { searchIndex } = useContent()
   const [query, setQuery] = useState(initialQuery)
   const inputRef = useRef(null)
-  const results = useMemo(() => search(searchIndex, query), [searchIndex, query])
   const trimmed = query.trim()
+  // Pole reaguje od razu, a lista dogania pisanie — ważne przy kilkuset notatkach.
+  const searched = useDeferredValue(trimmed)
+  const found = useMemo(() => search(searchIndex, searched, LIMIT + 1), [searchIndex, searched])
+  const results = found.slice(0, LIMIT)
 
   useEffect(() => {
     inputRef.current?.focus()
@@ -50,14 +56,14 @@ export function SearchView({ initialQuery, onQueryChange }) {
       </form>
 
       <p className="muted search-count" aria-live="polite">
-        {!trimmed && 'Szukaj w tytułach i treści wszystkich notatek. Polskie znaki nie są potrzebne.'}
-        {trimmed && (results.length ? `Wyniki: ${results.length}` : 'Nic nie znaleziono. Spróbuj krótszego słowa.')}
+        {!searched && 'Szukaj w tytułach i treści wszystkich notatek. Polskie znaki nie są potrzebne.'}
+        {searched && (results.length ? (found.length > LIMIT ? `Pierwsze ${LIMIT} wyników. Dopisz słowo, żeby zawęzić.` : `Wyniki: ${results.length}`) : 'Nic nie znaleziono. Spróbuj krótszego słowa.')}
       </p>
 
       {results.length > 0 && (
         <section className="glass group">
           {results.map((r) => (
-            <TopicRow key={r.path} href={toHash(r.path, trimmed)} title={r.title} meta={r.trail.join(' · ')}>
+            <TopicRow key={r.path} href={toHash(r.path, searched)} title={r.title} meta={r.trail.join(' · ')}>
               <span className="row-snippet">
                 {r.snippet.map((p, i) => (p.hit ? <mark key={i}>{p.text}</mark> : <span key={i}>{p.text}</span>))}
               </span>
