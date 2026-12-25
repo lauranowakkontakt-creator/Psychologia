@@ -393,6 +393,29 @@ test.describe('Nauka', () => {
     await expect(page.locator('.eyebrow')).toHaveText('Egzamin · 1 / 3')
   })
 
+  test('egzamin: zajrzenie do notatki i powrót nie kasuje postępu ani wyniku', async ({ page }) => {
+    await open(page, 'egzamin')
+    await page.getByRole('button', { name: /^Zacznij/ }).click()
+    for (let i = 0; i < 2; i++) {
+      await page.getByRole('button', { name: 'Pokaż odpowiedź' }).click()
+      await page.getByRole('button', { name: 'Nie wiedziałam', exact: true }).click()
+    }
+    const question = await page.locator('.flashcard-q').textContent()
+    await page.evaluate((path) => { window.location.hash = `#/${path}` }, topics[0].path)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(topics[0].title)
+    await page.goBack()
+    await expect(page.locator('.eyebrow')).toHaveText('Egzamin · 3 / 10')
+    await expect(page.locator('.flashcard-q')).toHaveText(question)
+
+    // Koniec przed czasem liczy tylko to, na co padła odpowiedź; wynik też przeżywa zajrzenie do notatki.
+    await page.getByRole('button', { name: 'Zakończ i zobacz wynik' }).click()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('0%')
+    await page.locator('.home-block', { hasText: 'Do powtórki' }).locator('li a').first().click()
+    await expect(page).not.toHaveURL(/#\/egzamin/)
+    await page.goBack()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('0%')
+  })
+
   test('postęp: przeczytana notatka liczy się w swoim przedmiocie', async ({ page }) => {
     const t = topics[0]
     await open(page, t.path)

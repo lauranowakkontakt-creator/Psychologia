@@ -110,14 +110,20 @@ export async function signOut() {
   window.location.reload()
 }
 
+// Po odebraniu dostępu notatki z pamięci telefonu nie pokażą się już przy następnym otwarciu.
+const forgetContent = () => writeStored(VERSION_KEY, undefined)
+
 // Czy adres jest na liście `dozwoleni`. Reguły pozwalają każdemu zalogowanemu
 // sprawdzić tylko własny wpis, więc brak dostępu to po prostu brak dokumentu.
 export async function hasAccess(user) {
   try {
-    return (await fetchDoc(doc(db, 'dozwoleni', user.email), DOC_TIMEOUT)).data.exists()
+    const allowed = (await fetchDoc(doc(db, 'dozwoleni', user.email), DOC_TIMEOUT)).data.exists()
+    if (!allowed) forgetContent()
+    return allowed
   } catch (e) {
-    if (e?.code === 'permission-denied') return false
-    throw e
+    if (e?.code !== 'permission-denied') throw e
+    forgetContent()
+    return false
   }
 }
 
@@ -145,7 +151,20 @@ export async function loadContent() {
     }
   }))
   if (complete) writeStored(VERSION_KEY, version)
-  return { files: unpackChunks(chunks), added }
+  return { files: unpackChunks(chunks), added, version }
+}
+
+// Notatki, które ta sama osoba ma już w telefonie w całości — bez pytania serwera.
+// Świeżość i dostęp sprawdza zaraz potem `bootContent`. null, gdy czegoś brakuje.
+export async function loadCached(user) {
+  const known = readStored(VERSION_KEY, null)
+  if (!known || readStored(OWNER_KEY, null) !== user.uid) return null
+  const spis = await getDocFromCache(doc(db, 'tresc', '_spis'))
+  if (!spis.exists()) return null
+  const { version, chunks: ids, added = {} } = spis.data()
+  if (version !== known) return null
+  const chunks = await Promise.all(ids.map(async (id) => (await getDocFromCache(doc(db, 'tresc', id))).data()))
+  return chunks.every(Boolean) ? { files: unpackChunks(chunks), added, version } : null
 }
 
 // Synchronizacja kluczy z src/lib/sync.js przez `uzytkownicy/{uid}/dane/{klucz}`.

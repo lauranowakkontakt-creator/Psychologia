@@ -56,3 +56,21 @@ export function examVerdict(percent) {
   if (percent >= 50) return 'Połowa za Tobą. Warto wrócić do notatek z listy poniżej.'
   return 'Na razie słabo. Zacznij od fiszek z tych notatek.'
 }
+
+// Egzamin w toku zostaje do zamknięcia aplikacji: można zajrzeć do notatki i wrócić do tego
+// samego pytania albo wyniku. W pamięci są tylko identyfikatory pytań, nie ich treść.
+export const EXAM_KEY = 'psycho-egzamin'
+
+export function packExam({ questions, answers, pos }) {
+  return { ids: questions.map((q) => q.id), answers, pos }
+}
+
+// null, gdy nic nie ma albo notatki się zmieniły i pytań już brak.
+export function unpackExam(saved, cards) {
+  if (!Array.isArray(saved?.ids) || !saved.ids.length) return null
+  const byId = new Map(cards.map((c) => [c.id, c]))
+  const questions = saved.ids.map((id) => byId.get(id))
+  if (!questions.every(Boolean)) return null
+  const pos = Math.max(0, Math.min(questions.length, Number(saved.pos) || 0))
+  return { questions, answers: saved.answers || {}, pos }
+}

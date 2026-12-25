@@ -74,6 +74,12 @@ Lint i testy je pomijają, a `npm run check` czyści je na starcie (`npm run cle
 - Wygląd: szablon Laury w `design/` (DESIGN.md, makiety w `design/reference/`). Kolory, czcionki i klasy
   (`.glass`, `.title-xl`, `.btn-accent`…) są w `design/theme.css` — nie wpisuj kolorów na sztywno; brakujące
   zmienne z makiet dopisuj na górze `src/styles.css` dla obu motywów (`night` i `day`).
+- Czcionki (Geist, Newsreader) są w `public/fonts/`, a biblioteki i three.js w paczce: aplikacja nie pobiera niczego z obcych
+  serwerów (pilnuje `e2e/boty.spec.js`).
+- Nowa wersja aplikacji wczytuje się sama po powrocie po ponad 10 minutach w tle, nigdy w trakcie czytania (`src/pwa.js`,
+  `src/lib/update.js`). W trybie z logowaniem notatki z telefonu widać od razu, a dostęp i nowa wersja sprawdzają się w tle
+  (`src/lib/boot.js`).
+- Egzamin w toku i jego wynik są w `sessionStorage` (`packExam` w `src/lib/exam.js`): można zajrzeć do notatki i wrócić.
 - Motywy Dzień/Noc: atrybut `data-theme` na `<html>`, ustawiany skryptem w `index.html` przed rysowaniem.
 - Stan użytkownika (historia, zakładki, przeczytane, fiszki `psycho-srs`, dopiski, zaznaczenia, motyw, rozmiar tekstu)
   jest w localStorage (`src/store.js`, hooki w `src/hooks.js`). W wersji z logowaniem klucze z `src/lib/sync.js`
@@ -117,7 +123,8 @@ Lint i testy je pomijają, a `npm run check` czyści je na starcie (`npm run cle
   każda się otwiera, każdy ekran w obu motywach przechodzi zasady telefonu (`e2e/telefon.spec.js`: brak poziomego
   przewijania, cele dotyku ≥ 44 px, pola ≥ 16 px, zero emotek) i dostępności WCAG AA (`e2e/dostepnosc.spec.js`).
   Boty-testerzy (`e2e/boty.spec.js`): „zwiedzacz” obchodzi każdy link `#/...` w aplikacji (martwe linki, jazda w bok),
-  „klikacz atlasu” klika każdą pozycję atlasu mózgu w ramce aplikacji, a trzeci sprawdza, że atlas działa bez internetu.
+  „klikacz atlasu” klika każdą pozycję atlasu mózgu w ramce aplikacji, „wędrowiec” klika losowo i chodzi wstecz/dalej,
+  a ostatni sprawdza, że nic nie jest pobierane z zewnątrz.
 - Struktura: `src/lib/` czysta logika, `src/views/` ekrany, `src/components/` klocki, `src/hooks.js` stan,
   `src/content.jsx` drzewo/indeks/fiszki/linki z plików, `src/auth.jsx` logowanie i wczytanie treści, `src/source/` tryby.
   Ekrany nauki: `#/powtorki`, `#/egzamin`, `#/postep`, `#/mapa`, `#/dopiski` (`APP_PATHS` w `src/lib/route.js` —

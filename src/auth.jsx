@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import * as source from '@source'
+import { bootContent } from './lib/boot.js'
 
 // Logowanie i wczytanie treści.
 //
@@ -35,19 +36,19 @@ export function AuthProvider({ children }) {
         return
       }
       setState((s) => ({ ...s, status: 'loading', user }))
-      try {
-        if (!(await source.hasAccess(user))) {
-          if (run === current) setState({ status: 'denied', user, content: null, error: null })
-          return
-        }
-        const content = await source.loadContent(user)
+      let syncing = false
+      await bootContent(source, user, (next) => {
         if (run !== current) return
-        stopSync = source.startSync(user)
-        setState({ status: 'ready', user, content, error: null })
-      } catch (e) {
-        console.warn('Wczytywanie notatek:', e)
-        if (run === current) setState({ status: 'error', user, content: null, error: e?.message || String(e) })
-      }
+        if (next.status === 'ready' && !syncing) {
+          syncing = true
+          stopSync = source.startSync(user)
+        }
+        if (next.status !== 'ready') {
+          stopSync()
+          stopSync = () => {}
+        }
+        setState({ user, ...next })
+      })
     })
     return () => {
       stopWatch()

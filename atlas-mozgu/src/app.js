@@ -58,7 +58,7 @@ const REGION_PARCELS={
  motor:["precentral","paracentral"], somato:["postcentral"], dlpfc:["rostralmiddlefrontal"], ofc:["lateralorbitofrontal","parsorbitalis"],
  broca:["parsopercularis","parstriangularis"], wernicke:["bankssts"], a1:["transversetemporal"], v1:["pericalcarine"], insula:["insula"],
  tpj:["inferiorparietal","supramarginal"], mpfc:["medialorbitofrontal","frontalpole"], acc:["rostralanteriorcingulate","caudalanteriorcingulate"],
- pcc:["posteriorcingulate","isthmuscingulate","precuneus"], cc:["corpuscallosum"], entorhinal:["entorhinal","parahippocampal"],
+ pcc:["posteriorcingulate","isthmuscingulate","precuneus"], cc:["corpuscallosum"], entorhinal:["entorhinal"],
  fef:["caudalmiddlefrontal"], spl:["superiorparietal"]
 };
 const SCTX=["accumbens","amygdala","caudate","hippocampus","pallidum","putamen","thalamus","ventricles"];
@@ -72,7 +72,7 @@ const CEREB_COLOR=[0.93,0.58,0.62];
 const CAP_CORTEX=[0.96,0.91,0.80], CAP_CEREB=[0.97,0.80,0.80], CAP_STEM=[0.97,0.88,0.70];
 // punkty orientacyjne: przybliżone współrzędne MNI (mm)
 const MARKERS=[
- ["sgacc",[3,22,-9],3.2],["hypothalamus",[0,-5,-11],3.6],["pituitary",[0,2,-28],3],["pineal",[0,-32,0],2.4],["habenula",[3,-25,3],2],
+ ["sgacc",[-4,24,-8],3.2],["sgacc",[4,24,-8],3.2],["hypothalamus",[0,-5,-11],3.6],["pituitary",[0,2,-28],3],["pineal",[0,-32,0],2.4],["habenula",[-3.5,-25,2],2],["habenula",[3.5,-25,2],2],
  ["vta",[0,-17,-13],2.4],["sn",[-11,-18,-12],2.4],["sn",[11,-18,-12],2.4],["lc",[-5,-37,-27],2],["lc",[5,-37,-27],2],["raphe",[0,-29,-18],2.4],
  ["nbm",[-17,-3,-10],2.2],["nbm",[17,-3,-10],2.2],
  ["mammillary",[-4,-13,-14],1.8],["mammillary",[4,-13,-14],1.8],
@@ -80,20 +80,31 @@ const MARKERS=[
 ];
 const MARKER_COLOR={sgacc:"#ff8a65",hypothalamus:"#ffa94d",pituitary:"#f06595",pineal:"#b197fc",habenula:"#74c0fc",vta:"#ff4d8d",sn:"#ff4d8d",lc:"#ff9f1c",raphe:"#9b6bff",nbm:"#2fd07a",mammillary:"#63e6be",lgn:"#74c0fc",mgn:"#da77f2"};
 const DEEP=new Set(["nacc","amygdala","striatum","hippocampus","pallidum","thalamus","ventricles","midbrain","pons","medulla","sgacc","hypothalamus","pituitary","pineal","habenula","vta","sn","lc","raphe","nbm","cc","mammillary","lgn","mgn","whitematter"]);
-const MEDIAL=new Set(["mpfc","acc","pcc","cc","sgacc","hypothalamus","pituitary","pineal","habenula","vta","sn","lc","raphe","midbrain","pons","medulla","mammillary","thalamus"]);
+const MEDIAL=new Set(["mpfc","acc","pcc","cc","sgacc","hypothalamus","pituitary","pineal","habenula","vta","sn","lc","raphe","midbrain","pons","medulla","mammillary","thalamus","v1","entorhinal"]);
 const SCTX_ANCHOR={nacc:"s_accumbens",amygdala:"s_amygdala",striatum:"s_caudate",hippocampus:"s_hippocampus",pallidum:"s_pallidum",thalamus:"s_thalamus",ventricles:"s_ventricles"};
 const SEL=[1,0.82,0.25], DIM=[0.93,0.93,0.95], NEUTRAL=[0.93,0.93,0.95];
 const UPC=[0.93,0.35,0.24], DOWNC=[0.22,0.50,0.96], OTHC=[0.72,0.46,0.96];
 
 // ---------- three.js ----------
 const box=$("#viewer"), canvas=$("#gl");
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,stencil:true,preserveDrawingBuffer:true});
+// Bez WebGL (stara przeglądarka, wyłączona grafika) atlas działa dalej w trybie 2D.
+let has3d=true;
+const renderer=(()=>{
+  try{
+    if(!document.createElement("canvas").getContext("webgl")) throw new Error("brak WebGL");
+    return new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,stencil:true});
+  }
+  catch(e){ has3d=false; return {setPixelRatio(){},setSize(){},render(){}}; }
+})();
+// Telefon potrafi odebrać kartę graficzną, gdy aplikacja jest w tle: po powrocie rysujemy od nowa.
+canvas.addEventListener("webglcontextrestored",()=>{dirty=true;});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio,2)); renderer.localClippingEnabled=true;
 const clipPlane=new THREE.Plane(new THREE.Vector3(0,1,0),1e5);
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(30,1,1,2000);
 const controls=new THREE.OrbitControls(camera,canvas);
 controls.enableDamping=true; controls.dampingFactor=0.12; controls.minDistance=150; controls.maxDistance=700; controls.enablePan=false;
+controls.addEventListener("start",()=>{tween=null;}); // palec na modelu przerywa przelot kamery
 scene.add(new THREE.HemisphereLight(0xffffff,0x6b6b80,0.62));
 const key=new THREE.DirectionalLight(0xffffff,0.72); camera.add(key); key.position.set(0.3,0.6,1);
 const rim=new THREE.DirectionalLight(0xb9a6ff,0.35); camera.add(rim); rim.position.set(-0.8,-0.3,-0.6);
@@ -209,7 +220,7 @@ function addCapSet(geo,order,meta){
   const mf=new THREE.MeshBasicMaterial({...base,side:THREE.FrontSide,stencilFail:THREE.DecrementWrapStencilOp,stencilZFail:THREE.DecrementWrapStencilOp,stencilZPass:THREE.DecrementWrapStencilOp});
   const back=new THREE.Mesh(geo,mb), front=new THREE.Mesh(geo,mf);
   back.renderOrder=front.renderOrder=order; back.frustumCulled=front.frustumCulled=false;
-  const capMat=new THREE.MeshBasicMaterial({color:0xffffff,vertexColors:meta.kind==="cortex",side:THREE.DoubleSide,stencilWrite:true,stencilRef:0,stencilFunc:THREE.NotEqualStencilFunc,stencilFail:THREE.ReplaceStencilOp,stencilZFail:THREE.ReplaceStencilOp,stencilZPass:THREE.ReplaceStencilOp});
+  const capMat=new THREE.MeshBasicMaterial({color:0xffffff,vertexColors:meta.kind==="cortex",side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:0,polygonOffsetUnits:-16*order,stencilWrite:true,stencilRef:0,stencilFunc:THREE.NotEqualStencilFunc,stencilFail:THREE.ReplaceStencilOp,stencilZFail:THREE.ReplaceStencilOp,stencilZPass:THREE.ReplaceStencilOp});
   const cap=new THREE.Mesh(meta.kind==="cortex"?capColGeo:capPlaneGeo,capMat); cap.renderOrder=order+0.5; cap.frustumCulled=false;
   cap.onAfterRender=r=>r.clearStencil();
   const grp=new THREE.Group(); grp.add(back,front,cap); capGroup.add(grp);
@@ -236,15 +247,15 @@ function paintCapPlane(){
     let c=CAP_CORTEX;
     if(v.x>=lo.x&&v.x<=hi.x&&v.y>=lo.y&&v.y<=hi.y&&v.z>=lo.z&&v.z<=hi.z){
       let bi=0,bd=1e12; for(let j=0;j<S.n;j++){const dx=S.xs[j]-v.x,dy=S.ys[j]-v.y,dz=S.zs[j]-v.z,d=dx*dx+dy*dy+dz*dz; if(d<bd){bd=d;bi=j;}}
-      c=mix(lastTables.cort[S.hs[bi]][S.ls[bi]],CAP_CORTEX,0.28);
+      c=state.region==="whitematter"?mix(CAP_CORTEX,SEL,0.6):mix(lastTables.cort[S.hs[bi]][S.ls[bi]],CAP_CORTEX,0.28);
     }
     col.setXYZ(i,c[0],c[1],c[2]);
   }
-  col.needsUpdate=true;
+  col.needsUpdate=true; dirty=true;
 }
 let capRaf=null;
 function schedulePaint(){ if(capRaf) return; capRaf=requestAnimationFrame(()=>{capRaf=null; paintCapPlane(); capStamp=modeStamp();}); }
-function modeStamp(){return [state.disorder,state.network,[...state.pathways].join(","),state.enigma,state.solo&&state.solo.pw+state.solo.ri,state.section.axis,state.section.frac].join("|");}
+function modeStamp(){return [state.region==="whitematter",state.disorder,state.network,[...state.pathways].join(","),state.enigma,state.solo&&state.solo.pw+state.solo.ri,state.section.axis,state.section.frac].join("|");}
 function orientCaps(){
   const p=new THREE.Vector3(); clipPlane.coplanarPoint(p);
   for(const s of capSets){s.cap.position.copy(p); s.cap.lookAt(p.clone().add(clipPlane.normal));}
@@ -462,7 +473,7 @@ function applyPathwayVisibility(){
 // ---------- widoki i kamera ----------
 const VIEWS={
  left:[[-340,25,0],"Lewa"], right:[[340,25,0],"Prawa"], medial:[[340,20,0],"Przyśrodek"],
- top:[[0,340,-40],"Góra"], bottom:[[0,-340,-40],"Dół"], front:[[0,25,-340],"Przód"], back:[[0,40,340],"Tył"]
+ top:[[0,340,40],"Góra"], bottom:[[0,-340,-40],"Dół"], front:[[0,25,-340],"Przód"], back:[[0,40,340],"Tył"]
 };
 let tween=null;
 function flyTo(p,dur){
@@ -525,57 +536,98 @@ function updateClip(){
 function computeMirror(){
   const s=state.section;
   if(s.axis==="x") return s.flip;
-  return camera.position.x>0&&state.right;
+  if(!state.right) return false;
+  // Szlaki i sieci są po stronie, na którą patrzymy. Przy patrzeniu z przodu czy z góry zostają
+  // tam, gdzie były, żeby nie przeskakiwały przy małym obrocie.
+  const x=camera.position.x;
+  return Math.abs(x)<70?mirror:x>0;
 }
 function setSection(axis,opts){
-  const s=state.section; opts=opts||{};
+  const s=state.section, was=s.axis; opts=opts||{};
   s.axis=axis; s.flip=!!opts.flip;
-  if(axis){ s.frac=opts.frac!==undefined?opts.frac:0.5; $("#sec-range").value=Math.round(s.frac*100); if(!opts.keepCamera){
-      const v=axis==="x"?(s.flip?[-340,25,0]:[340,25,0]):axis==="z"?(s.flip?[0,40,340]:[0,25,-340]):(s.flip?[0,-340,-40]:[0,340,-40]);
+  // W 2D środek mózgu to szczelina między półkulami, więc zaczynamy 10 mm obok.
+  const middle=flatMode&&axis==="x"?fracOf("x",-10):0.5;
+  if(axis){ s.frac=opts.frac!==undefined?opts.frac:middle; $("#sec-range").value=Math.round(s.frac*100); if(!opts.keepCamera){
+      const v=axis==="x"?(s.flip?[-340,25,0]:[340,25,0]):axis==="z"?(s.flip?[0,40,340]:[0,25,-340]):(s.flip?[0,-340,-40]:[0,340,40]);
       flyTo(v);
     } }
   document.querySelectorAll("#sec-axis button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.axis===axis));
   $("#sec-extra").hidden=!axis;
   if(axis&&state.view==="medial"){ state.right=true; }
   if(!axis&&state.view==="medial") state.right=false;
+  if(!axis&&was&&!flatMode&&!opts.keepCamera) flyTo(VIEWS[state.view][0]); // po zamknięciu przekroju wracamy do widoku sprzed niego
   updateClip(); recolor();
 }
+// położenie na suwaku (0–1) dla współrzędnej modelu
+function fracOf(axis,v){ const mn=bbox.min[axis]-4, mx=bbox.max[axis]+4; return Math.max(0,Math.min(1,(v-mn)/(mx-mn))); }
 function setSectionMNI(axis,mm,flip){
-  const three=axis==="x"?mm:axis==="y"?mm-10:-(mm+18);
-  const mn=bbox.min[axis]-4, mx=bbox.max[axis]+4; setSection(axis,{frac:Math.max(0,Math.min(1,(three-mn)/(mx-mn))),flip});
+  setSection(axis,{frac:fracOf(axis,axis==="x"?mm:axis==="y"?mm-10:-(mm+18)),flip});
   state.glass=false; recolor();
 }
-document.querySelectorAll("#sec-axis button").forEach(b=>b.onclick=()=>setSection(b.dataset.axis));
-$("#sec-range").addEventListener("input",e=>{state.section.frac=e.target.value/100;updateClip();});
+document.querySelectorAll("#sec-axis button").forEach(b=>b.onclick=()=>{whiteCut=false;setSection(b.dataset.axis);});
+$("#sec-range").addEventListener("input",e=>{whiteCut=false;state.section.frac=e.target.value/100;updateClip();});
 $("#sec-flip").onclick=()=>{const s=state.section;setSection(s.axis,{flip:!s.flip,frac:s.frac});};
 
 // ---------- etykiety ----------
 const labelsEl=$("#labels"); let labelDefs=[];
+const shortName=n=>String(n).replace(/ \(.*\)/,"");
+// krótki podpis na model: pełna nazwa albo skrót z nawiasu, gdy nazwa jest długa
+function tagName(id){
+  const n=REGIONS[id].name, full=shortName(n), ab=(n.match(/\(([^)]+)\)/)||[])[1];
+  return full.length>22&&ab&&ab.length<=16?ab.split(",")[0]:full;
+}
+// Rozsuwa podpisy, żeby na siebie nie nachodziły. Każdy: {ax,ay} punkt, {w,h} rozmiar, `gap` odstęp nad punktem.
+// Zwraca lewy górny róg; miejsca szuka nad punktem, potem coraz dalej w górę i w dół.
+function placeLabels(items,W,H){
+  const done=[];
+  for(const it of [...items].sort((a,b)=>a.ay-b.ay)){
+    const x=Math.max(3,Math.min(W-it.w-3,it.ax-it.w/2)), y0=it.ay-it.h-it.gap, step=it.h/2+1;
+    const free=y=>y>=2&&y+it.h<=H-2&&done.every(o=>x+it.w+3<=o.x||o.x+o.w+3<=x||y+it.h+2<=o.y||o.y+o.h+2<=y);
+    let y=null;
+    for(let i=0;i<60&&y===null;i++){ const up=y0-i*step, dn=y0+i*step; if(free(up)) y=up; else if(free(dn)) y=dn; }
+    it.x=x; it.y=y===null?Math.max(2,Math.min(H-it.h-2,y0)):y; done.push(it);
+  }
+  return items;
+}
 function setLabels(defs){
-  labelDefs=defs.map(d=>({...d,el:null}));
-  labelsEl.innerHTML=""; labelDefs.forEach(d=>{const el=document.createElement("div");el.className="lbl";el.textContent=d.text;el.style.setProperty("--c",d.color||"var(--sel)");labelsEl.appendChild(el);d.el=el;});
+  labelsEl.innerHTML="";
+  labelDefs=defs.map(d=>{
+    const mk=c=>{const el=document.createElement("div"); el.className=c; el.style.setProperty("--c",d.color||"var(--sel)"); labelsEl.appendChild(el); return el;};
+    const line=mk("lbl-line"), dot=mk("lbl-dot"), el=mk("lbl"); el.textContent=d.text;
+    return {...d,el,line,dot};
+  });
+  // rozmiar mierzymy raz, a nie w każdej klatce
+  labelDefs.forEach(d=>{d.w=d.el.offsetWidth;d.h=d.el.offsetHeight;d.gap=11;});
+  dirty=true;
 }
 const _v=new THREE.Vector3();
 function updateLabels(){
-  const w=canvas.clientWidth,h=canvas.clientHeight;
+  if(!labelDefs.length) return;
+  const w=canvas.clientWidth,h=canvas.clientHeight, on=[];
   for(const d of labelDefs){
-    const a=d.anchor(); if(!a){d.el.style.display="none";continue;}
-    _v.copy(a); if(mirror&&!d.fixed) _v.x*=-1; _v.project(camera);
-    if(_v.z>1||Math.abs(_v.x)>1.05||Math.abs(_v.y)>1.05){d.el.style.display="none";continue;}
-    const x=(_v.x*0.5+0.5)*w, y=(-_v.y*0.5+0.5)*h;
-    d.el.style.display="block";
-    const lw=d.el.offsetWidth;
-    d.el.style.transform=`translate(${Math.round(Math.max(4,Math.min(w-lw-4,x-lw/2)))}px,${Math.round(Math.max(4,y-d.el.offsetHeight-12))}px)`;
+    const a=d.anchor(); let show=!!a;
+    if(show){ _v.copy(a); if(mirror&&!d.fixed) _v.x*=-1; _v.project(camera); show=_v.z<=1&&Math.abs(_v.x)<=1.05&&Math.abs(_v.y)<=1.05; }
+    for(const e of [d.el,d.line,d.dot]) e.style.display=show?"block":"none";
+    if(!show) continue;
+    if(!d.w){d.w=d.el.offsetWidth;d.h=d.el.offsetHeight;}
+    d.ax=(_v.x*0.5+0.5)*w; d.ay=(-_v.y*0.5+0.5)*h; on.push(d);
+  }
+  placeLabels(on,w,h);
+  for(const d of on){
+    d.el.style.transform=`translate(${Math.round(d.x)}px,${Math.round(d.y)}px)`;
+    d.dot.style.transform=`translate(${Math.round(d.ax-4)}px,${Math.round(d.ay-4)}px)`;
+    const fx=Math.max(d.x+8,Math.min(d.x+d.w-8,d.ax)), fy=d.y+d.h<=d.ay?d.y+d.h:d.y>=d.ay?d.y:d.y+d.h/2, dx=d.ax-fx, dy=d.ay-fy;
+    d.line.style.width=Math.hypot(dx,dy)+"px"; d.line.style.transform=`translate(${fx}px,${fy}px) rotate(${Math.atan2(dy,dx)}rad)`;
   }
 }
 function labelsForState(){
   const defs=[];
-  if(state.network){const n=NETWORKS.find(x=>x.name===state.network); n.regions.forEach(r=>{const a=anchorOf(r); if(a)defs.push({text:REGIONS[r].name.replace(/ \(.*\)/,""),color:n.color,anchor:()=>a});});}
+  if(state.network){const n=NETWORKS.find(x=>x.name===state.network); n.regions.filter(r=>r!==state.region).forEach(r=>{const a=anchorOf(r); if(a)defs.push({text:tagName(r),color:n.color,anchor:()=>a});});}
   else if(state.pathways.size){
     const seen=new Set();
-    routeObjs.forEach(r=>{ if(!state.pathways.has(r.pw)||seen.has(r.pw+r.route.from)) return; seen.add(r.pw+r.route.from); const id=regionOfKey(r.route.from); const a=resolveKey(r.route.from); defs.push({text:(REGIONS[id]?REGIONS[id].name.replace(/ \(.*\)/,""):r.route.from),color:PW[r.pw].color,anchor:()=>a});});
+    routeObjs.forEach(r=>{ if(!state.pathways.has(r.pw)||seen.has(r.pw+r.route.from)) return; seen.add(r.pw+r.route.from); const id=regionOfKey(r.route.from); if(id===state.region) return; const a=resolveKey(r.route.from); defs.push({text:(REGIONS[id]?tagName(id):r.route.from),color:PW[r.pw].color,anchor:()=>a});});
   }
-  if(state.region){const a=state.regionAnchor||anchorOf(state.region); if(a){const fixed=!!state.regionAnchor; defs.push({text:REGIONS[state.region].name.replace(/ \(.*\)/,""),color:"var(--sel)",anchor:()=>a,fixed});}}
+  if(state.region){const a=state.regionAnchor||anchorOf(state.region); if(a){const fixed=!!state.regionAnchor; defs.push({text:tagName(state.region),color:"var(--sel)",anchor:()=>a,fixed});}}
   setLabels(defs);
 }
 
@@ -615,19 +667,23 @@ function pick(ev){
   if(!hits.length) hits=ray.intersectObjects(vis).filter(okHit);
   if(!hits.length) return null;
   const h=hits[0], o=h.object, ud=o.userData;
-  if(ud.kind==="cortex"){const n=DK[ud.lab[h.face.a]]; if(n==="unknown")return {region:"cc",label:"Ściana przyśrodkowa (bez kory)"}; return {parcel:n,region:PARCEL[n][1],label:PARCEL[n][0],h:ud.h};}
-  if(ud.kind==="sctx"){const n=SCTX[ud.lab[h.face.a]]; return {sctx:n,region:SCTX_REGION[n],label:SCTX_PL[n],h:ud.h};}
-  if(ud.kind==="stem"){const id=STEM[ud.lab[h.face.a]]; return {region:id,label:REGIONS[id].name};}
-  if(ud.kind==="cerebellum") return {region:"cerebellum",label:REGIONS.cerebellum.name};
-  if(ud.kind==="marker") return {region:ud.id,label:REGIONS[ud.id].name+" (punkt orientacyjny)"};
+  if(ud.kind==="cortex"){const n=DK[ud.lab[h.face.a]]; if(n==="unknown")return {region:"cc",label:"Ściana przyśrodkowa (bez kory)",point:h.point}; return {parcel:n,region:PARCEL[n][1],label:PARCEL[n][0],h:ud.h,point:h.point};}
+  if(ud.kind==="sctx"){const n=SCTX[ud.lab[h.face.a]]; return {sctx:n,region:SCTX_REGION[n],label:SCTX_PL[n],h:ud.h,point:h.point};}
+  if(ud.kind==="stem"){const id=STEM[ud.lab[h.face.a]]; return {region:id,label:REGIONS[id].name,point:h.point};}
+  if(ud.kind==="cerebellum") return {region:"cerebellum",label:REGIONS.cerebellum.name,point:h.point};
+  if(ud.kind==="marker") return {region:ud.id,label:REGIONS[ud.id].name+" (punkt orientacyjny)",point:o.position.clone()};
   if(ud.kind==="path") return {label:ud.label,route:{pw:ud.pw,ri:ud.ri}};
   return null;
 }
-let down=null;
+// Stuknięcie = jeden palec, krótko i bez przesunięcia; przybliżanie dwoma palcami niczego nie zaznacza.
+let down=null; const fingers=new Set();
 const hintEl=$("#hint");
-canvas.addEventListener("pointerdown",e=>{down=[e.clientX,e.clientY]; if(hintEl) hintEl.classList.add("gone");});
+canvas.addEventListener("pointerdown",e=>{fingers.add(e.pointerId); down=fingers.size===1?[e.clientX,e.clientY]:null; if(hintEl) hintEl.classList.add("gone");});
+const lift=e=>{fingers.delete(e.pointerId);};
+window.addEventListener("pointercancel",e=>{lift(e);down=null;}); window.addEventListener("pointerup",lift);
 canvas.addEventListener("pointerup",e=>{
-  if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5) return; down=null;
+  const d=down; down=null; lift(e);
+  if(!d||Math.hypot(e.clientX-d[0],e.clientY-d[1])>8) return;
   const p=pick(e); tip.style.opacity=0;
   if(p&&p.route){showPathway(p.route.pw,{route:p.route,keep:true,keepContext:true});return;}
   if(p&&p.region){ selectRegion(p.region,p); revealSelbar(); } else clearRegion();
@@ -684,7 +740,6 @@ function tickOverlay(t){
 
 // ---------- panel ----------
 const dirArrow=t=>/↑/.test(t||"")?"↑":/↓/.test(t||"")?"↓":"•";
-const shortName=n=>String(n).replace(/ \(.*\)/,"");
 const bar=(lab,v,mx)=>`<div class="bar"><span class="bl">${esc(lab)}</span><span class="bt"><span class="bz"></span><span class="bf ${v<0?"neg":"pos"}" style="${v<0?`right:50%;width:${Math.abs(v)/mx*50}%`:`left:50%;width:${v/mx*50}%`}"></span></span><span class="bv">${fmt(v)}</span></div>`;
 function disordersFor(id){return DISORDERS.filter(d=>d.regions.some(r=>r[0]===id)).map(d=>({d,role:d.regions.find(r=>r[0]===id)}));}
 function pathwaysFor(id){
@@ -711,7 +766,7 @@ function contextCard(rid){
       h+=`<p class="ctxrole"><span class="tag ${dirClass(dir)}">${esc(dir||"udział")}</span>${rel}</p>`;
       if(note) h+=`<p class="ctxnote">${esc(note)}</p>`;
       if(mean) h+=`<p class="ctxmean"><b>Co to znaczy:</b> ${esc(mean)}</p>`;
-    } else h+=`<p class="ctxnote">Ten obszar nie jest wymieniony w badaniach nad tym zaburzeniem, dlatego na modelu jest biały.</p>`;
+    } else h+=`<p class="ctxnote">Atlas nie opisuje osobno roli tego obszaru w tym zaburzeniu${enigmaData()?". Kolor na modelu to średnia różnica z badań ENIGMA":", dlatego na modelu jest biały"}.</p>`;
     return h+`</div>`;
   }
   if(state.network){
@@ -720,26 +775,42 @@ function contextCard(rid){
   }
   return "";
 }
+// Kora robi się przezroczysta sama, gdy wybrany obszar leży w głębi (wyspę zasłaniają wieczka sąsiednich płatów), a po odznaczeniu wraca do stanu sprzed wyboru.
+let glassBefore=null;
+function restoreGlass(){ if(glassBefore===null) return; state.glass=glassBefore; glassBefore=null; }
+let whiteCut=false; // przekrój włączony tylko po to, żeby pokazać istotę białą
+function closeWhiteCut(){ if(!whiteCut) return; whiteCut=false; if(!flatMode) setSection(""); }
 function focusRegion(id){
-  if(DEEP.has(id)&&!REGION_PARCELS[id]&&!state.disorder) state.glass=true;
-  if(sectionActive()||flatMode) return;
+  if(id==="whitematter"){
+    if(flatMode) return;
+    if(!sectionActive()){ setSectionMNI("z",-10); whiteCut=true; }
+    return;
+  }
+  closeWhiteCut();
+  if((DEEP.has(id)&&!REGION_PARCELS[id])||id==="insula"){ if(glassBefore===null) glassBefore=state.glass; state.glass=true; }
+  if(flatMode) return;
+  if(sectionActive()){ focusSlice(id); return; }
   if(MEDIAL.has(id)){ if(state.view!=="medial") setView("medial"); }
-  else if(state.view==="medial"||state.view==="right") setView("left");
+  else if(state.view!=="left") setView("left");
 }
-// w trybie 2D przekrój przechodzi przez wybrany obszar
+// Sieć, szlak albo lek wybrany z listy oglądamy z boku, bo od dołu czy z tyłu połączeń nie widać.
+function sideView(){ if(!flatMode&&!sectionActive()&&!["left","right","medial"].includes(state.view)) setView("left"); }
+// przekrój przechodzi przez wybrany obszar
 function focusSlice(id){
-  if(!flatMode) return; const a=anchorOf(id); if(!a) return;
+  const a=anchorOf(id); if(!a) return;
   const ax=state.section.axis||"x"; let v=a[ax];
   if(ax==="x"){ if(REGION_PARCELS[id]&&!MEDIAL.has(id)) v*=0.8; if(Math.abs(v)<4) v=-4; }
-  const mn=bbox.min[ax]-4, mx=bbox.max[ax]+4;
-  setSection(ax,{frac:Math.max(0,Math.min(1,(v-mn)/(mx-mn))),keepCamera:true});
+  setSection(ax,{frac:fracOf(ax,v),flip:!flatMode&&state.section.flip,keepCamera:true});
 }
-function clearRegion(){ if(!state.region) return; state.region=null; state.regionAnchor=null; updateSelOverlay(); recolor(); labelsForState(); renderCurrentPanel(); }
+function dropRegion(){ state.region=null; state.regionAnchor=null; restoreGlass(); updateSelOverlay(); closeWhiteCut(); }
+function clearRegion(){ if(!state.region) return; dropRegion(); recolor(); labelsForState(); renderCurrentPanel(); }
 function selectRegion(id,pickInfo,opts){
   opts=opts||{};
-  state.region=id; state.regionAnchor=pickInfo&&pickInfo.inside?pickInfo.point:null;
+  if(!opts.noFocus) restoreGlass(); // poprzedni obszar mógł włączyć przezroczystość
+  state.region=id;
+  if(!opts.noFocus) state.regionAnchor=pickInfo&&pickInfo.point?pickInfo.point:id==="whitematter"&&!flatMode?toV(-26,-10,28):null;
   state.lastPick=pickInfo||null;
-  if(!opts.noFocus){ if(!pickInfo||!pickInfo.inside) focusRegion(id); if(flatMode&&!(pickInfo&&pickInfo.fromFlat)) focusSlice(id); }
+  if(!opts.noFocus){ if(!pickInfo) focusRegion(id); if(flatMode&&!(pickInfo&&pickInfo.fromFlat)) focusSlice(id); }
   updateSelOverlay(); recolor(); labelsForState(); legend();
   const r=REGIONS[id]; const ds=disordersFor(id).filter(x=>x.d.id!==state.disorder); const nets=NETWORKS.filter(n=>n.regions.includes(id)&&n.name!==state.network); const pws=pathwaysFor(id);
   let h="";
@@ -758,7 +829,7 @@ function selectRegion(id,pickInfo,opts){
   if(ds.length) h+=`<h3>${state.disorder?"Inne zaburzenia, w których ten obszar się pojawia":"Związane zaburzenia"} (${ds.length})</h3><div class="rows">`+ds.map(({d,role})=>`<button class="row" data-dis="${d.id}"><span class="tag ${dirClass(role[1])}">${esc(role[1]||"udział")}</span><b>${esc(shortName(d.name))}</b>${role[2]?`<small>${esc(role[2])}</small>`:""}${MEANING[d.id+":"+role[0]]?`<span class="mean">${esc(MEANING[d.id+":"+role[0]])}</span>`:""}</button>`).join("")+`</div>`;
   if(nets.length) h+=`<h3>Należy do sieci</h3><div class="linklist">`+nets.map(n=>`<button class="chip" style="--c:${n.color}" data-net="${esc(n.name)}"><span class="dot"></span>${esc(n.name)}</button>`).join("")+`</div>`;
   h+=`<p class="src" style="margin-top:14px"><button class="tbtn" id="deselect">Odznacz obszar</button></p>`;
-  panel.innerHTML=h; panel.scrollTop=0; wirePanel();
+  showPanel("region",h);
 }
 function enigmaBlock(en){
   const cort=Object.entries(en.cort).filter(([k])=>k.startsWith("L_")).map(([k,v])=>{const n=k.slice(2);return [n,(v+(en.cort["R_"+n]??v))/2];}).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).slice(0,6);
@@ -769,14 +840,23 @@ function enigmaBlock(en){
     `<p class="src" style="margin:10px 0 6px">Objętość struktur podkorowych:</p>`+sub.map(([n,v])=>bar(SCTX_PL[n],v,mx)).join("")+
     `<p class="src" style="margin-top:6px">Źródło liczb: ${esc(en.ref)}, przez ENIGMA Toolbox (Larivière i in., 2021).</p></details>`;
 }
+// mapa ENIGMA leży na korze, a obszary z literatury często w głębi: wtedy kora jest przezroczysta
+function disorderGlass(){
+  const d=DISORDERS.find(x=>x.id===state.disorder);
+  return !(ENIGMA[d.id]&&state.enigma)&&d.regions.some(r=>DEEP.has(r[0])&&!REGION_PARCELS[r[0]]);
+}
+function toggleEnigma(){
+  state.enigma=!state.enigma;
+  if(state.region) glassBefore=disorderGlass(); else state.glass=disorderGlass();
+  recolor(); legend(); renderCurrentPanel(true);
+}
 function selectDisorder(id,opts){
   opts=opts||{};
+  glassBefore=null; if(!opts.keepRegion) dropRegion();
   state.disorder=id; state.network=null; buildNetwork(null);
   if(!opts.keepPathways){state.pathways.clear(); state.solo=null;}
-  if(!opts.keepRegion){state.region=null; state.regionAnchor=null; updateSelOverlay();}
-  const d=DISORDERS.find(x=>x.id===id), en=ENIGMA[id];
-  const deep=d.regions.filter(r=>DEEP.has(r[0])&&!REGION_PARCELS[r[0]]).length;
-  state.glass=!(en&&state.enigma)&&deep>0;
+  const d=DISORDERS.find(x=>x.id===id);
+  state.glass=disorderGlass();
   if(flatMode){ const first=d.regions.find(r=>DEEP.has(r[0])&&anchorOf(r[0]))||d.regions.find(r=>anchorOf(r[0])); if(first) focusSlice(first[0]); }
   recolor(); legend(); labelsForState();
   renderDisorderPanel(id);
@@ -800,13 +880,11 @@ function renderDisorderPanel(id,keepScroll){
   if(d.src.length) h+=`<h3>Źródła</h3><ul class="src">`+d.src.map(k=>`<li><a href="${SOURCES[k][1]}" target="_blank" rel="noopener">${esc(SOURCES[k][0])}</a></li>`).join("")+`</ul>`;
   else h+=`<p class="src">Brak dużych meta-analiz strukturalnych; opis na podstawie przeglądów narracyjnych.</p>`;
   h+=`<p class="src" style="margin-top:12px"><button class="tbtn" id="clearhl">Wyczyść zaznaczenie</button></p>`;
-  panel.innerHTML=h; panel.scrollTop=keepScroll?sc:0; wirePanel();
-  document.querySelectorAll(".dcard").forEach(c=>c.classList.toggle("active",c.dataset.dis===id));
+  showPanel("disorder",h,keepScroll?sc:0);
 }
-function selectNetwork(name,opts){
-  opts=opts||{};
+function selectNetwork(name){
+  glassBefore=null; dropRegion(); sideView();
   state.network=name; state.disorder=null; state.pathways.clear(); state.solo=null;
-  if(!opts.keepRegion){state.region=null; state.regionAnchor=null; updateSelOverlay();}
   const n=NETWORKS.find(x=>x.name===name);
   state.glass=n.regions.some(r=>DEEP.has(r)&&!REGION_PARCELS[r]);
   if(flatMode){ const first=n.regions.find(r=>DEEP.has(r)&&anchorOf(r))||n.regions.find(r=>anchorOf(r)); if(first) focusSlice(first); }
@@ -820,20 +898,22 @@ function renderNetworkPanel(name){
   if(dis.length) h+=`<h3>Zaburzenia, w których te węzły się powtarzają</h3><div class="linklist">`+dis.map(d=>`<button class="chip" data-dis="${d.id}">${esc(shortName(d.name))}</button>`).join("")+`</div>`;
   if(n.src&&n.src.length) h+=`<h3>Źródła</h3><ul class="src">`+n.src.map(k=>`<li><a href="${SOURCES[k][1]}" target="_blank" rel="noopener">${esc(SOURCES[k][0])}</a></li>`).join("")+`</ul>`;
   h+=`<p class="src" style="margin-top:12px"><button class="tbtn" id="clearhl">Wyczyść zaznaczenie</button></p>`;
-  panel.innerHTML=h; panel.scrollTop=0; wirePanel(); document.querySelectorAll(".dcard").forEach(c=>c.classList.remove("active"));
+  showPanel("network",h);
 }
 function showPathway(id,opts){
   opts=opts||{};
   const ctx=opts.keepContext&&(state.disorder||state.network);
   state.pathways.add(id); state.solo=opts.route||null;
-  if(!ctx){ state.disorder=null; state.network=null; buildNetwork(null); state.glass=true; state.enigma=false; }
+  if(!ctx){ glassBefore=null; dropRegion(); sideView(); state.disorder=null; state.network=null; buildNetwork(null); state.glass=true; state.enigma=false; }
   recolor(); legend(); labelsForState();
   if(ctx) renderCurrentPanel(true); else renderPathwayPanel();
 }
 function togglePathway(id,opts){
   const ctx=state.disorder||state.network;
   if(state.pathways.has(id)){
-    state.pathways.delete(id); state.solo=null; recolor(); legend(); labelsForState();
+    state.pathways.delete(id); state.solo=null;
+    if(!state.pathways.size&&!ctx){ state.glass=false; state.enigma=true; }
+    recolor(); legend(); labelsForState();
     if(state.pathways.size&&!ctx) renderPathwayPanel(); else renderCurrentPanel(true);
     return;
   }
@@ -852,10 +932,11 @@ function renderPathwayPanel(){
   }
   h+=`<p class="src" style="margin-top:14px">Dotknij wiersza, żeby wyróżnić jeden szlak (ponownie, żeby wrócić do wszystkich). Dotknięcie rurki na modelu robi to samo.</p>`;
   h+=`<p class="src"><button class="tbtn" id="clearhl">Wyłącz szlaki</button></p>`;
-  panel.innerHTML=h; panel.scrollTop=0; wirePanel();
+  showPanel("pathway",h);
 }
 function showDrug(id){
   const d=DRUGS.find(x=>x.id===id);
+  glassBefore=null; dropRegion(); sideView();
   state.pathways.clear(); d.nt.forEach(n=>state.pathways.add(n)); state.solo=null; state.disorder=null; state.network=null; buildNetwork(null); state.glass=d.nt.length>0; state.enigma=false;
   recolor(); legend(); labelsForState();
   let h=`<h2>${esc(d.name)}</h2><p class="latin">${esc(d.group)} · ${esc(d.examples)}</p>`;
@@ -863,10 +944,10 @@ function showDrug(id){
   if(d.nt.length) h+=`<h3>Szlaki, na które działa</h3><div class="linklist">`+d.nt.map(n=>`<button class="chip" style="--c:${PW[n].color}" data-pw-open="${n}"><span class="dot"></span>${esc(PW[n].name)}</button>`).join("")+`</div>`;
   else h+=`<p class="src" style="margin-top:10px">Ten lek nie ma jednego szlaku do pokazania na modelu.</p>`;
   h+=`<p class="src" style="margin-top:14px"><button class="tbtn" data-syn="${d.mode}" data-syn-go="1">Pokaż na synapsie</button> <button class="tbtn" id="clearhl">Wyczyść</button></p>`;
-  panel.innerHTML=h; panel.scrollTop=0; wirePanel();
+  showPanel("drug",h);
 }
 function intro(){
-  panel.innerHTML=`<h2>Zacznij od dotknięcia</h2><p class="latin">Atlas mózgu i zaburzeń</p>
+  showPanel("intro",`<h2>Zacznij od dotknięcia</h2><p class="latin">Atlas mózgu i zaburzeń</p>
   <p style="margin:0">Dotknij obszaru na modelu, żeby zobaczyć jego funkcje, skutki uszkodzenia, powiązane zaburzenia i przekaźniki. Albo wybierz zaburzenie z zakładki „Zaburzenia” pod modelem: atlas pokaże, które obszary się zmieniają i co to znaczy dla funkcjonowania. Poniżej kilka gotowych punktów startowych.</p>
   <h3>Gotowe widoki</h3><div class="rows">
    <button class="row" data-quick="mdd"><span class="tag up">mapa</span><b>Depresja</b><small>Prawdziwe wielkości efektów ENIGMA na korze</small></button>
@@ -874,8 +955,7 @@ function intro(){
    <button class="row" data-quick="net-dmn"><span class="tag other">sieć</span><b>Sieć domyślna (DMN)</b><small>Węzły zaświecą się i połączą liniami</small></button>
    <button class="row" data-quick="sec-hippo"><span class="tag other">przekrój</span><b>Przekrój przez hipokamp i ciało migdałowate</b><small>Kolorowe wnętrze mózgu w płaszczyźnie strzałkowej</small></button>
    <button class="row" data-quick="drug-ssri"><span class="tag other">lek</span><b>SSRI</b><small>Serotonina: gdzie działa i co dzieje się w synapsie</small></button>
-  </div>`;
-  wirePanel();
+  </div>`);
 }
 function renderCurrentPanel(keepScroll){
   if(state.region) selectRegion(state.region,state.lastPick||undefined,{noFocus:true});
@@ -885,57 +965,60 @@ function renderCurrentPanel(keepScroll){
   else intro();
 }
 function clearAll(){
-  state.disorder=null; state.network=null; state.pathways.clear(); state.solo=null; state.enigma=true; state.region=null; state.regionAnchor=null; state.glass=false;
-  buildNetwork(null); updateSelOverlay(); document.querySelectorAll(".dcard").forEach(x=>x.classList.remove("active"));
+  state.disorder=null; state.network=null; state.pathways.clear(); state.solo=null; state.enigma=true; glassBefore=null; dropRegion(); state.glass=false;
+  buildNetwork(null);
   recolor(); legend(); labelsForState(); intro();
 }
 function quick(k){
   if(k==="mdd"){state.enigma=true;setView("left");selectDisorder("mdd");}
   else if(k==="da"){setView("left");showPathway("da",{force:true});}
   else if(k==="net-dmn"){setView("medial");selectNetwork("Sieć domyślna (DMN)");}
-  else if(k==="sec-hippo"){state.pathways.clear();state.disorder=null;state.network=null;buildNetwork(null);state.region=null;updateSelOverlay();state.glass=false;setSectionMNI("x",-26);labelsForState();legend();renderCurrentPanel();}
+  else if(k==="sec-hippo"){state.pathways.clear();state.disorder=null;state.network=null;buildNetwork(null);glassBefore=null;dropRegion();state.glass=false;setSectionMNI("x",-26);labelsForState();legend();renderCurrentPanel();}
   else if(k==="drug-ssri"){setView("left");showDrug("ssri");}
 }
+const toModel=()=>document.querySelector(".atlas").scrollIntoView({block:"start",behavior:REDUCED?"auto":"smooth"});
 const selbar=$("#selbar");
-function updSelbar(){
-  const h2=panel.querySelector("h2");
-  const active=state.region||state.disorder||state.network||state.pathways.size;
-  if(!active||!h2){selbar.hidden=true;return;}
+// Co pokazuje panel: intro, region, disorder, network, pathway albo drug. Każdy panel przechodzi przez
+// showPanel, więc pasek wyboru, zaznaczona karta na liście i panel zawsze mówią o tym samym.
+function showPanel(kind,html,scroll){
+  panel.innerHTML=html; panel.scrollTop=scroll||0; wirePanel();
+  document.querySelectorAll("#tab-dis .dcard").forEach(c=>c.classList.toggle("active",c.dataset.dis===state.disorder));
+  document.querySelectorAll("#reglist .dcard").forEach(c=>c.classList.toggle("active",c.dataset.reg===state.region));
+  if(kind==="intro"){selbar.hidden=true;return;}
   let sum="", c="var(--sel)";
-  if(state.region){const r=REGIONS[state.region]; sum=(r.functions&&r.functions[0])||"";}
+  if(kind==="region") sum=REGIONS[state.region].functions[0]||"";
   else {const p=panel.querySelector("p:not(.latin):not(.kicker):not(.src)"); sum=p?p.textContent:"";}
-  if(!state.region&&state.network){const n=NETWORKS.find(x=>x.name===state.network); if(n) c=n.color;}
-  else if(!state.region&&!state.disorder&&state.pathways.size===1) c=PW[[...state.pathways][0]].color;
+  if(kind==="network") c=NETWORKS.find(x=>x.name===state.network).color;
+  else if(kind==="pathway"&&state.pathways.size===1) c=PW[[...state.pathways][0]].color;
   selbar.style.setProperty("--c",c);
-  $("#selbar-name").textContent=h2.textContent;
+  $("#selbar-name").textContent=panel.querySelector("h2").textContent;
   $("#selbar-sum").textContent=sum.trim();
   selbar.hidden=false;
 }
 $("#selbar-more").onclick=()=>panel.scrollIntoView({block:"start",behavior:REDUCED?"auto":"smooth"});
 $("#selbar-x").onclick=()=>clearAll();
 function wirePanel(){
-  updSelbar();
   panel.querySelectorAll("[data-dis]").forEach(b=>b.onclick=()=>{state.enigma=true;selectDisorder(b.dataset.dis);});
   panel.querySelectorAll("[data-reg]").forEach(b=>b.onclick=()=>selectRegion(b.dataset.reg));
-  panel.querySelectorAll("[data-net]").forEach(b=>b.onclick=()=>selectNetwork(b.dataset.net,{keepRegion:true}));
+  panel.querySelectorAll("[data-net]").forEach(b=>b.onclick=()=>selectNetwork(b.dataset.net));
   panel.querySelectorAll("[data-pw-open]").forEach(b=>b.onclick=()=>showPathway(b.dataset.pwOpen,{force:true,keepContext:true}));
   panel.querySelectorAll("[data-pwtoggle]").forEach(b=>b.onclick=()=>togglePathway(b.dataset.pwtoggle));
   panel.querySelectorAll("[data-drug]").forEach(b=>b.onclick=()=>showDrug(b.dataset.drug));
   panel.querySelectorAll("[data-quick]").forEach(b=>b.onclick=()=>quick(b.dataset.quick));
-  panel.querySelectorAll("[data-route]").forEach(b=>b.onclick=()=>{const [id,ri]=b.dataset.route.split(":");const same=state.solo&&state.solo.pw===id&&state.solo.ri===+ri;state.solo=same?null:{pw:id,ri:+ri};recolor();renderPathwayPanel();});
+  panel.querySelectorAll("[data-route]").forEach(b=>b.onclick=()=>{const [id,ri]=b.dataset.route.split(":");const same=state.solo&&state.solo.pw===id&&state.solo.ri===+ri;state.solo=same?null:{pw:id,ri:+ri};recolor();labelsForState();renderPathwayPanel();});
   panel.querySelectorAll("[data-syn-go]").forEach(b=>b.onclick=()=>{window.ATLAS&&window.ATLAS.goSynapse&&window.ATLAS.goSynapse(b.dataset.syn);});
   const c=panel.querySelector("#clearhl"); if(c) c.onclick=()=>clearAll();
   const d=panel.querySelector("#deselect"); if(d) d.onclick=()=>clearRegion();
-  const bk=panel.querySelector("#backctx"); if(bk) bk.onclick=()=>{state.region=null;state.regionAnchor=null;updateSelOverlay();recolor();labelsForState();renderCurrentPanel();};
-  const f=panel.querySelector("#showfunc"); if(f) f.onclick=()=>{state.enigma=!state.enigma;recolor();legend();renderDisorderPanel(state.disorder,true);};
+  const bk=panel.querySelector("#backctx"); if(bk) bk.onclick=()=>{clearRegion();};
+  const f=panel.querySelector("#showfunc"); if(f) f.onclick=toggleEnigma;
 }
 
 // ---------- przyciski ----------
 $("#views").innerHTML=Object.entries(VIEWS).map(([k,v])=>`<button data-view="${k}" aria-pressed="false">${v[1]}</button>`).join("");
 document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>setView(b.dataset.view));
-$("#t-glass").onclick=()=>{state.glass=!state.glass;recolor();};
+$("#t-glass").onclick=()=>{glassBefore=null;state.glass=!state.glass;recolor();}; // ręczny wybór zostaje
 $("#t-right").onclick=()=>{state.right=!state.right;updateClip();recolor();};
-$("#t-enigma").onclick=()=>{state.enigma=!state.enigma;recolor();legend();if(state.disorder)renderDisorderPanel(state.disorder,true);};
+$("#t-enigma").onclick=toggleEnigma;
 $("#pw-btns").innerHTML=PATHWAYS.map(p=>`<button class="tbtn" data-pw="${p.id}" aria-pressed="false" style="color:${p.color}"><span class="dot" style="background:${p.color}"></span><span style="color:var(--ink)">${p.name}</span></button>`).join("");
 document.querySelectorAll("[data-pw]").forEach(b=>b.onclick=()=>togglePathway(b.dataset.pw));
 
@@ -943,27 +1026,51 @@ document.querySelectorAll("[data-pw]").forEach(b=>b.onclick=()=>togglePathway(b.
 (function(){
   const cats=[...new Set(DISORDERS.map(d=>d.cat))];
   $("#tab-dis").innerHTML=`<p class="lead">${DISORDERS.length} zaburzeń według kategorii ICD-11. Przy ${Object.keys(ENIGMA).length} z nich mózg pokazuje prawdziwe wielkości efektów z konsorcjum ENIGMA dla każdego obszaru; przy pozostałych podświetla obszary opisane w przeglądach badań (czerwony: więcej, niebieski: mniej, fiolet: udział).</p>`+cats.map(c=>`<div class="group"><h4>${esc(c)}</h4><div class="grid">`+DISORDERS.filter(d=>d.cat===c).map(d=>`<button class="dcard" data-dis="${d.id}"><span class="t">${esc(d.name)}</span><span class="m">ICD-11 ${esc(d.icd)} · dowody: ${esc(d.evidence)}${ENIGMA[d.id]?" · mapa ENIGMA":""}</span></button>`).join("")+`</div></div>`).join("");
-  document.querySelectorAll("#tab-dis .dcard").forEach(b=>b.onclick=()=>{state.enigma=true;selectDisorder(b.dataset.dis);document.querySelector(".atlas").scrollIntoView({block:"start",behavior:"smooth"});});
+  document.querySelectorAll("#tab-dis .dcard").forEach(b=>b.onclick=()=>{state.enigma=true;selectDisorder(b.dataset.dis);toModel();});
 })();
-function renderRegions(q){
-  q=(q||"").toLowerCase();
-  const match=id=>{const r=REGIONS[id];return !q||[r.name,r.latin,r.group,...r.functions,r.lesion,r.chem].join(" ").toLowerCase().includes(q);};
+// szukanie bez polskich znaków, jak w całej aplikacji: „pamiec” znajduje „pamięć”
+const plain=t=>t.toLowerCase().replace(/ł/g,"l").normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+function renderRegions(query){
+  const asked=(query||"").trim(), q=plain(asked);
+  const match=id=>{const r=REGIONS[id];return !q||plain([r.name,r.latin,r.group,...r.functions,r.lesion,r.chem].join(" ")).includes(q);};
   const groups={};
-  Object.keys(REGIONS).filter(match).forEach(id=>{(groups[REGIONS[id].group]=groups[REGIONS[id].group]||[]).push(id);});
-  $("#reglist").innerHTML=Object.keys(groups).length?Object.entries(groups).map(([g,list])=>`<div class="group"><h4>${esc(g)}</h4><div class="grid">`+list.map(id=>`<button class="dcard" data-reg="${id}"><span class="t">${esc(REGIONS[id].name)}</span><span class="m">${esc(REGIONS[id].functions[0])}</span></button>`).join("")+`</div></div>`).join(""):`<p class="lead">Nic nie pasuje do „${esc(q)}”. Spróbuj innego słowa, np. „pamięć” albo „dopamina”.</p>`;
-  $("#reglist").querySelectorAll("[data-reg]").forEach(b=>b.onclick=()=>{selectRegion(b.dataset.reg);document.querySelector(".atlas").scrollIntoView({block:"start",behavior:"smooth"});});
+  // Przy szukaniu najpierw obszary, które tak się nazywają, potem te, gdzie słowo pada w opisie.
+  const named=id=>plain(REGIONS[id].name+" "+REGIONS[id].latin).includes(q);
+  const groupOf=id=>!q?REGIONS[id].group:named(id)?"W nazwie":"W opisie";
+  Object.keys(REGIONS).filter(match).sort((a,b)=>q?named(b)-named(a):0).forEach(id=>{const g=groupOf(id);(groups[g]=groups[g]||[]).push(id);});
+  $("#reglist").innerHTML=Object.keys(groups).length?Object.entries(groups).map(([g,list])=>`<div class="group"><h4>${esc(g)}</h4><div class="grid">`+list.map(id=>`<button class="dcard" data-reg="${id}"><span class="t">${esc(REGIONS[id].name)}</span><span class="m">${esc(REGIONS[id].functions[0])}</span></button>`).join("")+`</div></div>`).join(""):`<p class="lead">Nic nie pasuje do „${esc(asked)}”. Spróbuj innego słowa, np. „pamięć” albo „dopamina”.</p>`;
+  $("#reglist").querySelectorAll("[data-reg]").forEach(b=>b.onclick=()=>{selectRegion(b.dataset.reg);toModel();});
 }
 renderRegions(); $("#regsearch").addEventListener("input",e=>renderRegions(e.target.value));
 $("#netlist").innerHTML=NETWORKS.map(n=>`<div class="netcard" style="--c:${n.color}"><h4>${esc(n.name)}</h4><p>${esc(n.text)}</p><button class="tbtn" data-net="${esc(n.name)}">Pokaż na mózgu</button></div>`).join("");
-$("#netlist").querySelectorAll("[data-net]").forEach(b=>b.onclick=()=>{selectNetwork(b.dataset.net);document.querySelector(".atlas").scrollIntoView({block:"start",behavior:"smooth"});});
+$("#netlist").querySelectorAll("[data-net]").forEach(b=>b.onclick=()=>{selectNetwork(b.dataset.net);toModel();});
 $("#celllist").innerHTML=CELLS.map(c=>`<div class="cellcard"><span class="kind">${c.type}</span><h5>${esc(c.name)}</h5><div class="w">${esc(c.where)}</div><p>${esc(c.what)}</p></div>`).join("");
+
+// Jaka część wybranego obszaru jest naprawdę widoczna (0–1): promienie z kamery do punktów obszaru,
+// zasłania je tylko nieprzezroczysta powierzchnia. Używają tego testy.
+function exposed(){
+  const id=state.region, pts=[]; if(!id) return 0;
+  const hidden=p=>capGroup.visible&&clipPlane.distanceToPoint(p)<-0.5;
+  selGroup.children.forEach(m=>{ if(!m.visible) return; const P=m.geometry.attributes.position, I=m.geometry.index.array, st=Math.max(1,Math.floor(I.length/40)); for(let i=0;i<I.length;i+=st) pts.push(new THREE.Vector3().fromBufferAttribute(P,I[i])); });
+  markerMeshes.forEach(m=>{ if(m.userData.id===id&&m.visible) pts.push(m.position.clone()); });
+  if(id==="whitematter"&&capGroup.visible) return 1;
+  const walls=[cortex.lh,cortex.rh,cereb,stem].filter(m=>m.visible&&!m.material.transparent), rc=new THREE.Raycaster();
+  camera.updateMatrixWorld(); let seen=0;
+  for(const p of pts){ if(hidden(p)) continue; const d=p.clone().sub(camera.position), len=d.length(); rc.set(camera.position,d.normalize());
+    if(!rc.intersectObjects(walls,false).some(h=>h.distance<len-2.5&&!hidden(h.point))) seen++; }
+  return pts.length?seen/pts.length:0;
+}
 
 // interfejs dla extras.js (tabele, leki, synapsa)
 window.ATLAS={
-  showPathway:id=>{showPathway(id,{force:true});document.querySelector(".atlas").scrollIntoView({block:"start",behavior:"smooth"});},
-  showDrug:id=>{showDrug(id);document.querySelector(".atlas").scrollIntoView({block:"start",behavior:"smooth"});},
+  showPathway:id=>{showPathway(id,{force:true});toModel();},
+  showDrug:id=>{showDrug(id);toModel();},
   _state:state,
-  _stats:()=>({recolor:recolorCount})
+  _stats:()=>({recolor:recolorCount}),
+  _labels:()=>labelDefs.filter(d=>d.el.style.display!=="none").map(d=>({text:d.text,x:d.x,y:d.y,w:d.w,h:d.h})),
+  _exposed:()=>exposed(),
+  _routes:()=>routeObjs.map(r=>({pw:r.pw,label:r.route.label,maxX:Math.max(...r.lut.map(p=>p.x))})),
+  _camera:p=>{ if(p){tween=null;camera.position.set(...p);controls.update();dirty=true;} return camera.position.toArray(); }
 };
 window.__afterApp && window.__afterApp();
 
@@ -971,7 +1078,7 @@ window.__afterApp && window.__afterApp();
 // Ta sama płaszczyzna co przekrój 3D (strzałkowa, czołowa, pozioma); kontur kory,
 // struktury podkorowe, móżdżek i pień to dokładne przecięcia siatek, więc anatomia się zgadza.
 const flatEl=document.getElementById("flat");
-const FW=480, FH=340, FM=18;
+let FW=480, FH=340; const FM=18; // na telefonie mniejszy układ, żeby napisy były czytelne
 const rgb=c=>`rgb(${Math.round(c[0]*255)},${Math.round(c[1]*255)},${Math.round(c[2]*255)})`;
 const axIdx=a=>a==="x"?0:a==="y"?1:2;
 function sliceGeo(geo,ax,pos,labs){
@@ -988,24 +1095,38 @@ function sliceGeo(geo,ax,pos,labs){
   }
   return segs;
 }
+// Łączy odcinki przecięcia w obrysy. Siatki móżdżku i pnia mają brzegi, więc łańcuch bywa otwarty:
+// wydłużamy go w obie strony, a potem sklejamy najbliższe końce, żeby obrys nie domykał się cięciwą.
 function chainLoops(segs){
   const by=new Map(); segs.forEach((s,i)=>{for(const p of [s[0],s[1]]){const l=by.get(p[0]); if(l) l.push(i); else by.set(p[0],[i]);}});
-  const used=new Uint8Array(segs.length), loops=[];
+  const used=new Uint8Array(segs.length), loops=[], open=[];
+  const next=end=>{ const j=(by.get(end[0])||[]).find(x=>!used[x]); if(j===undefined) return null; used[j]=1; const s=segs[j]; return s[0][0]===end[0]?s[1]:s[0]; };
   for(let i=0;i<segs.length;i++){
-    if(used[i]) continue; used[i]=1; const loop=[segs[i][0],segs[i][1]]; let end=segs[i][1][0];
-    for(;;){
-      const cand=by.get(end), j=cand&&cand.find(x=>!used[x]); if(j===undefined) break;
-      used[j]=1; const s=segs[j]; const nxt=s[0][0]===end?s[1]:s[0]; loop.push(nxt); end=nxt[0];
-    }
-    if(loop.length>2) loops.push(loop);
+    if(used[i]) continue; used[i]=1; const loop=[segs[i][0],segs[i][1]];
+    for(let p;(p=next(loop[loop.length-1]));) loop.push(p);
+    if(loop[0][0]!==loop[loop.length-1][0]) for(let p;(p=next(loop[0]));) loop.unshift(p);
+    (loop[0][0]===loop[loop.length-1][0]?loops:open).push(loop);
   }
-  return loops;
+  const gap=(p,q)=>Math.hypot(p[1]-q[1],p[2]-q[2],p[3]-q[3]);
+  while(open.length){
+    let cur=open.pop();
+    for(;;){
+      const end=cur[cur.length-1]; let best=-1, rev=false, bd=gap(end,cur[0]);
+      open.forEach((o,k)=>{ const a=gap(end,o[0]), b=gap(end,o[o.length-1]); if(a<bd){bd=a;best=k;rev=false;} if(b<bd){bd=b;best=k;rev=true;} });
+      if(best<0) break;
+      const o=open.splice(best,1)[0]; if(rev) o.reverse(); cur=cur.concat(o);
+    }
+    loops.push(cur);
+  }
+  return loops.filter(l=>l.length>2);
 }
 let flatFrame=null;
 function scheduleFlat(){ if(flatFrame||!flatMode) return; flatFrame=requestAnimationFrame(()=>{flatFrame=null;renderFlat();}); }
 function renderFlat(){
   if(!flatEl||!lastTables) return;
   const ax=state.section.axis||"x", o=axIdx(ax), pos=secPos(), T=lastTables;
+  const narrow=box.clientWidth<600; FW=narrow?360:480; FH=narrow?330:340; flatEl.setAttribute("viewBox",`0 0 ${FW} ${FH}`);
+  const FS=narrow?11.5:9.5;
   // rzut: oś x -> (z, -y) (przód po lewej); oś z -> (x, -y); oś y -> (x, z) (przód u góry)
   const proj=(x,y,z)=>ax==="x"?[z,-y]:ax==="z"?[x,-y]:[x,z];
   const corners=[]; for(const X of [bbox.min.x,bbox.max.x])for(const Y of [bbox.min.y,bbox.max.y])for(const Z of [bbox.min.z,bbox.max.z]) corners.push(proj(X,Y,Z));
@@ -1016,16 +1137,21 @@ function renderFlat(){
   const loopPath=loops=>loops.map(l=>"M"+l.map(p=>{const q=T2(p[1],p[2],p[3]);return f1(q[0])+","+f1(q[1]);}).join("L")+"Z").join("");
   // nazwa w tooltipie i opisie = nazwa obszaru (taka sama jak w panelu); fragment atlasu osobno
   const meta=(region,pl,extra)=>{const nm=REGIONS[region]?REGIONS[region].name:region; return `data-r="${region}" data-label="${esc(nm)}" data-pl="${esc(pl||nm)}"${extra||""} tabindex="0" role="button" aria-label="${esc(nm)}"`;};
-  let h="", labels="";
+  let h=""; const tags=[]; // podpisy: rozsuwane na końcu, żeby na siebie nie nachodziły
+  const tag=(text,x,y,cls)=>tags.push({text,ax:x,ay:y,cls:cls||"",gap:-FS*0.62,w:text.length*(cls?FS*0.62:FS*0.56)+4,h:FS*1.25});
   const present=new Set(), ctr={}, ctrP={};
-  const addC=(map,key,x,y,w)=>{const c=map[key]||(map[key]=[0,0,0]); c[0]+=x*w;c[1]+=y*w;c[2]+=w;};
+  // Środki struktur osobno dla każdej półkuli: podpis trafia na strukturę, a nie w puste miejsce między półkulami.
+  const midX=T2(0,0,0)[0], sideOf=x=>ax==="x"?0:x<midX?0:1;
+  const addC=(map,key,x,y,w)=>{const m=map[key]||(map[key]=[[0,0,0],[0,0,0]]), c=m[sideOf(x)]; c[0]+=x*w;c[1]+=y*w;c[2]+=w;};
+  const centre=(parts,prefer)=>{ // średnia z podanych środków po jednej stronie
+    for(const sd of [prefer,1-prefer]){let sx=0,sy=0,n=0; parts.forEach(q=>{if(q){sx+=q[sd][0];sy+=q[sd][1];n+=q[sd][2];}}); if(n) return [sx/n,sy/n];}
+    return null; };
   const sel=r=>state.region===r?" sel":"";
   const bigLoop=loops=>loops.reduce((b,l)=>l.length>b.length?l:b,[]);
   const loopInfo=loops=>{const l=bigLoop(loops); if(l.length<8) return null; let sx=0,sy=0,x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; l.forEach(p=>{const q=T2(p[1],p[2],p[3]);sx+=q[0];sy+=q[1];x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1]);}); return {cx:sx/l.length,cy:sy/l.length,w:x1-x0,hgt:y1-y0,n:l.length};};
-  const nameLabel=(loops,text,minW,region)=>{const i=loopInfo(loops); if(!i) return ""; if(region) addC(ctr,region,i.cx,i.cy,i.n); if(state.disorder||i.w<(minW||34)||i.hgt<14) return ""; return `<text x="${f1(i.cx)}" y="${f1(i.cy+3)}" text-anchor="middle">${esc(text)}</text>`;};
+  const nameLabel=(loops,text,minW,region)=>{const i=loopInfo(loops); if(!i) return; if(region) addC(ctr,region,i.cx,i.cy,i.n); if(!text||state.disorder||i.w<(minW||34)||i.hgt<14) return; tag(text,i.cx,i.cy);};
   let ribbon="", hemis=["lh","rh"];
   for(const hm of hemis){
-    if(hm==="rh"&&!state.right) continue;
     const cm=cortex[hm], segs=sliceGeo(cm.geometry,ax,pos,cm.userData.lab);
     if(!segs.length) continue;
     const lp=loopPath(chainLoops(segs)); present.add("whitematter");
@@ -1042,28 +1168,27 @@ function renderFlat(){
     }
   }
   for(const hm of hemis){
-    if(hm==="rh"&&!state.right) continue;
     for(let k=0;k<SCTX.length;k++){
       const segs=sliceGeo(sctxSub[hm][k],ax,pos); if(!segs.length) continue;
       const loops=chainLoops(segs), region=SCTX_REGION[SCTX[k]]; present.add(region);
       h+=`<path class="fr${sel(region)}" ${meta(region,SCTX_PL[SCTX[k]],` data-s="${SCTX[k]}" data-h="${hm}"`)} d="${loopPath(loops)}" fill="${rgb(T.sctx[hm][k])}" fill-rule="evenodd"/>`;
-      if(hm==="lh"||ax!=="x") labels+=nameLabel(loops,SCTX_PL[SCTX[k]],38,region); else nameLabel(loops,"",0,region);
+      if(hm==="lh"||ax!=="x") nameLabel(loops,SCTX_PL[SCTX[k]],38,region); else nameLabel(loops,"",0,region);
     }
   }
   for(let k=0;k<STEM.length;k++){
     const segs=sliceGeo(stemSub[k],ax,pos); if(!segs.length) continue; const loops=chainLoops(segs); present.add(STEM[k]);
     h+=`<path class="fr${sel(STEM[k])}" ${meta(STEM[k],REGIONS[STEM[k]].name)} d="${loopPath(loops)}" fill="${rgb(T.stem[k])}" fill-rule="evenodd"/>`;
-    labels+=nameLabel(loops,REGIONS[STEM[k]].name,34,STEM[k]);
+    nameLabel(loops,REGIONS[STEM[k]].name,34,STEM[k]);
   }
   {const segs=sliceGeo(cereb.geometry,ax,pos); if(segs.length){const loops=chainLoops(segs); present.add("cerebellum");
-    h+=`<path class="fr${sel("cerebellum")}" ${meta("cerebellum","Móżdżek")} d="${loopPath(loops)}" fill="${rgb(T.cereb)}" fill-rule="evenodd"/>`; labels+=nameLabel(loops,"Móżdżek",40,"cerebellum");}}
+    h+=`<path class="fr${sel("cerebellum")}" ${meta("cerebellum","Móżdżek")} d="${loopPath(loops)}" fill="${rgb(T.cereb)}" fill-rule="evenodd"/>`; nameLabel(loops,"Móżdżek",40,"cerebellum");}}
   h+=ribbon;
   for(const mk of markerMeshes){
     const id=mk.userData.id, r=mk.userData.base*mk.scale.x, d=mk.position.getComponent(o)-pos;
-    if(!mk.visible||Math.abs(d)>r) continue; if(mk.position.x>0.5&&!state.right) continue;
+    if(Math.abs(d)>r) continue;
     const rr=Math.sqrt(Math.max(r*r-d*d,0.6)), q=T2(mk.position.x,mk.position.y,mk.position.z), c=mk.material.color; present.add(id); addC(ctr,id,q[0],q[1],1);
     h+=`<circle class="fr${sel(id)}" ${meta(id,REGIONS[id].name)} cx="${f1(q[0])}" cy="${f1(q[1])}" r="${f1(Math.max(3.4,rr*sc))}" fill="${rgb([c.r,c.g,c.b])}" style="stroke:var(--surface);stroke-width:1.5"/>`;
-    if(!state.disorder&&(state.region===id||state.pathways.size)) labels+=`<text x="${f1(q[0]+8)}" y="${f1(q[1]-6)}" style="font-size:8.5px">${esc(shortName(REGIONS[id].name).split(" ").slice(0,2).join(" "))}</text>`;
+    if(!state.disorder&&(state.region===id||state.pathways.size)) { if(!tags.some(t=>t.text===tagName(id))) tag(tagName(id),q[0],q[1]-FS); }
   }
   if(state.pathways.size){
     for(const r of routeObjs){
@@ -1081,17 +1206,18 @@ function renderFlat(){
   if(state.disorder){
     const d=DISORDERS.find(x=>x.id===state.disorder);
     for(const [rid,dir] of d.regions){
-      let c=null; const ps=REGION_PARCELS[rid];
-      if(ps){let sx=0,sy=0,n=0; ps.forEach(p=>{const q=ctrP[p]; if(q){sx+=q[0];sy+=q[1];n+=q[2];}}); if(n) c=[sx/n,sy/n];}
-      else if(ctr[rid]) c=[ctr[rid][0]/ctr[rid][2],ctr[rid][1]/ctr[rid][2]];
+      const ps=REGION_PARCELS[rid], c=centre(ps?ps.map(p=>ctrP[p]):[ctr[rid]],affected.length%2); // na zmianę lewa i prawa
       if(!c) continue; affected.push(rid);
-      const k=dirClass(dir||""), full=shortName(REGIONS[rid].name), ab=(REGIONS[rid].name.match(/\(([^)]+)\)/)||[])[1], nm=full.length>24&&ab?ab:full;
-      labels+=`<text class="aff ${k}" x="${f1(Math.max(48,Math.min(FW-48,c[0])))}" y="${f1(c[1]+3)}" text-anchor="middle">${dirArrow(dir)} ${esc(nm)}</text>`;
+      const k=dirClass(dir||""), nm=tagName(rid);
+      tag(`${dirArrow(dir)} ${nm}`,c[0],c[1],"aff "+k);
     }
   }
   const side=ax==="x"?["przód","tył"]:["lewa","prawa"];
   const topLbl=ax==="y"?"przód":"góra", botLbl=ax==="y"?"tył":"dół";
   const bar2=20*sc;
+  placeLabels(tags,FW,FH-22);
+  let labels=tags.map(t=>{ const cx=t.x+t.w/2, cy=t.y+t.h/2, far=Math.hypot(cx-t.ax,cy-t.ay)>FS*1.4;
+    return (far?`<path d="M${f1(t.ax)},${f1(t.ay)}L${f1(cx)},${f1(cy)}" stroke="var(--ink)" stroke-width=".8" opacity=".55"/><circle cx="${f1(t.ax)}" cy="${f1(t.ay)}" r="1.8" fill="var(--ink)"/>`:"")+`<text class="${t.cls}" x="${f1(cx)}" y="${f1(cy+FS*0.35)}" text-anchor="middle" style="font-size:${t.cls?FS+0.5:FS}px">${esc(t.text)}</text>`; }).join("");
   labels+=`<g style="fill:var(--muted)"><text x="8" y="${FH/2}" style="font-size:10px">${side[0]}</text><text x="${FW-8}" y="${FH/2}" text-anchor="end" style="font-size:10px">${side[1]}</text><text x="${FW/2}" y="12" text-anchor="middle" style="font-size:10px">${topLbl}</text><text x="${FW/2}" y="${FH-24}" text-anchor="middle" style="font-size:10px">${botLbl}</text></g>`;
   h+=`<g style="pointer-events:none"><path d="M${FM},${FH-10}h${f1(bar2)}" stroke="var(--ink)" stroke-width="2"/><text x="${FM+bar2+6}" y="${FH-6}" style="font-size:10px">20 mm</text><text x="${FW-FM}" y="${FH-6}" text-anchor="end" style="font-size:10.5px;font-weight:600">${esc(secLabel())}</text>${labels}</g>`;
   if(!present.size) h+=`<text x="${FW/2}" y="${FH/2}" text-anchor="middle" style="font-size:12px">Ten przekrój nie przecina mózgu. Przesuń suwak.</text>`;
@@ -1112,8 +1238,8 @@ function renderFlat(){
 }
 function renderFlatInfo(ax,present,affected){
   const el=document.getElementById("flatinfo"); if(!el) return;
-  const how=ax==="x"?"Przekrój strzałkowy: patrzysz na mózg z boku, przód jest po lewej. Suwak przesuwa przekrój od linii środkowej na zewnątrz."
-    :ax==="z"?"Przekrój czołowy: patrzysz na mózg od przodu, lewa półkula jest po lewej. Suwak przesuwa przekrój od przodu do tyłu."
+  const how=ax==="x"?"Przekrój strzałkowy: patrzysz na mózg od lewej strony, przód jest po lewej. Suwak przesuwa przekrój od lewej półkuli przez środek do prawej (w samym środku jest szczelina między półkulami)."
+    :ax==="z"?"Przekrój czołowy: patrzysz na mózg od tyłu, więc lewa półkula jest po lewej (na opisach radiologicznych strony bywają odwrócone). Suwak przesuwa przekrój od przodu do tyłu."
     :"Przekrój poziomy: patrzysz na mózg z góry, przód jest u góry. Suwak przesuwa przekrój od dołu do góry.";
   let colors;
   if(state.disorder){const d=DISORDERS.find(x=>x.id===state.disorder); colors=`Pokazuję: <b>${esc(shortName(d.name))}</b>. Czerwony = więcej lub nadaktywność, niebieski = mniej lub niedoczynność, fiolet = udział, biały = bez opisanego efektu. Strzałka przy nazwie pokazuje kierunek zmiany.`;}
@@ -1135,24 +1261,40 @@ function renderFlatInfo(ax,present,affected){
   el.querySelectorAll("[data-reg]").forEach(b=>b.onclick=()=>selectRegion(b.dataset.reg,{fromFlat:true}));
   el.querySelectorAll("[data-slice]").forEach(b=>b.onclick=()=>{selectRegion(b.dataset.slice);});
 }
+let cutBefore=null;
 function setDim(d){
-  flatMode=d==="2d";
+  if(d==="3d"&&!has3d) return;
+  const was=flatMode; flatMode=d==="2d";
   box.classList.toggle("flat",flatMode); if(flatMode) flatEl.removeAttribute("hidden"); else flatEl.setAttribute("hidden","");
   $("#viewscroll").hidden=flatMode;
   const fi=document.getElementById("flatinfo"); if(fi) fi.hidden=!flatMode;
   const none=document.querySelector('#sec-axis [data-axis=""]'); if(none) none.hidden=flatMode;
+  $("#t-glass").hidden=$("#t-right").hidden=flatMode; $("#warstwy").classList.toggle("flat",flatMode);
   $("#sec-flip").hidden=flatMode; $("#sec-title").textContent=flatMode?"Płaszczyzna i położenie przekroju":"Przekrój";
   document.querySelectorAll("#dim button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.dim===d));
   tip.style.opacity=0;
-  if(flatMode){ if(!state.section.axis){ setSectionMNI("x",-10); } else { state.section.flip=false; updateClip(); recolor(); } }
-  else { resize(); recolor(); }
+  if(flatMode){
+    if(!was) cutBefore=state.section.axis&&!whiteCut?{...state.section}:null;
+    whiteCut=false;
+    if(!state.section.axis) setSectionMNI("x",-10); else { state.section.flip=false; updateClip(); recolor(); }
+    if(state.region) focusSlice(state.region);
+  } else {
+    // model wraca do przekroju sprzed 2D (albo do całego mózgu), a wybrany obszar znów jest na widoku
+    resize();
+    if(was){ if(cutBefore) setSection(cutBefore.axis,{frac:cutBefore.frac,flip:cutBefore.flip}); else setSection(""); if(state.region) focusRegion(state.region); }
+    recolor(); labelsForState();
+  }
 }
 document.querySelectorAll("#dim button").forEach(b=>b.onclick=()=>setDim(b.dataset.dim));
 
 // ---------- pętla ----------
-let last=0, frame=0;
+// Gdy model jest przewinięty poza ekran, nie rysujemy (telefon się nie grzeje).
+let onScreen=true;
+if(window.IntersectionObserver) new IntersectionObserver(es=>{onScreen=es[es.length-1].isIntersecting; if(onScreen) dirty=true;}).observe(box);
+let last=0;
 (function loop(now){
   requestAnimationFrame(loop);
+  if(!onScreen||document.hidden){last=now;return;}
   animT=now/1000; stepTween(now);
   const m=computeMirror(); if(m!==mirror){mirror=m;}
   pwRoot.scale.x=mirror?-1:1; netGroup.scale.x=mirror?-1:1;
@@ -1186,7 +1328,13 @@ let last=0, frame=0;
 })(0);
 
 setView("left",true);
-updateClip(); recolor(); legend(); intro();
+updateClip(); legend(); intro();
+if(!has3d){
+  setDim("2d");
+  document.querySelector('#dim [data-dim="3d"]').disabled=true;
+  $("#no3d").hidden=false;
+}
+document.documentElement.classList.add("ready");
 })();
 
 // ---------- w aplikacji Psycho: wysokość ramki ----------

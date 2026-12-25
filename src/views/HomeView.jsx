@@ -86,51 +86,51 @@ export function HomeView({ root }) {
         <div className="home-hello">
           <p className="muted">{user.guest ? hello : `${hello}, ${user.name}`}</p>
           <h1 className="title-xl">Twoje <em>notatki</em></h1>
-      </div>
+        </div>
 
-      <button type="button" className="glass search-field search-field--fake" onClick={openSearch}>
-        <SearchIcon />
-        <span>Szukaj w notatkach</span>
-      </button>
+        <button type="button" className="glass search-field search-field--fake" onClick={openSearch}>
+          <SearchIcon />
+          <span>Szukaj w notatkach</span>
+        </button>
 
-      <nav className="home-cards" aria-label="Działy">
-        {root.sections.map((s, i) => (
-          <a key={s.path} className={`glass home-card tint-${(i % 2) + 1}`} href={toHash(s.path)}>
-            <span className="home-card-icon"><Icon name={s.icon} /></span>
-            <span className="home-card-text">
-              <span className="home-card-title">{s.title}</span>
-              <span className="muted">{sectionCount(s)}</span>
-            </span>
-          </a>
-        ))}
-      </nav>
+        <nav className="home-cards" aria-label="Działy">
+          {root.sections.map((s, i) => (
+            <a key={s.path} className={`glass home-card tint-${(i % 2) + 1}`} href={toHash(s.path)}>
+              <span className="home-card-icon"><Icon name={s.icon} /></span>
+              <span className="home-card-text">
+                <span className="home-card-title">{s.title}</span>
+                <span className="muted">{sectionCount(s)}</span>
+              </span>
+            </a>
+          ))}
+        </nav>
 
-      {currentTopic && <ContinueCard topic={currentTopic} progress={current.progress} subject={subjectOf(currentTopic)} number={siblings(tree, currentTopic).number} />}
+        {currentTopic && <ContinueCard topic={currentTopic} progress={current.progress} subject={subjectOf(currentTopic)} number={siblings(tree, currentTopic).number} />}
 
-      <MiniList
-        label="Ostatnio otwierane"
-        subjectOf={subjectOf}
-        items={recent.slice(1, 1 + RECENT_SHOWN).map((e) => ({ topic: findNode(tree, e.path), aside: relativeTime(e.at) }))}
-      />
-      <MiniList
-        label="Zakładki"
-        subjectOf={subjectOf}
-        items={bookmarks.filter(isTopic).slice(0, BOOKMARKS_SHOWN).map((p) => ({ topic: findNode(tree, p) }))}
-      />
-      <MiniList
-        label="Ostatnio dodane"
-        subjectOf={subjectOf}
-        items={recentlyAdded(topics, ADDED_SHOWN).map((t) => ({ topic: findNode(tree, t.path), aside: formatDate(t.added.slice(0, 10)) }))}
-      />
+        <MiniList
+          label="Ostatnio otwierane"
+          subjectOf={subjectOf}
+          items={recent.slice(1, 1 + RECENT_SHOWN).map((e) => ({ topic: findNode(tree, e.path), aside: relativeTime(e.at) }))}
+        />
+        <MiniList
+          label="Zakładki"
+          subjectOf={subjectOf}
+          items={bookmarks.filter(isTopic).slice(0, BOOKMARKS_SHOWN).map((p) => ({ topic: findNode(tree, p) }))}
+        />
+        <MiniList
+          label="Ostatnio dodane"
+          subjectOf={subjectOf}
+          items={recentlyAdded(topics, ADDED_SHOWN).map((t) => ({ topic: findNode(tree, t.path), aside: formatDate(t.added.slice(0, 10)) }))}
+        />
 
-      {mode === 'firebase' && (
-        <footer className="home-account">
-          <span className="muted">{user.email}</span>
-          <button type="button" className="text-link" onClick={signOut}>
-            <LogOutIcon /> Wyloguj
-          </button>
-        </footer>
-      )}
+        {mode === 'firebase' && (
+          <footer className="home-account">
+            <span className="muted">{user.email}</span>
+            <button type="button" className="text-link" onClick={signOut}>
+              <LogOutIcon /> Wyloguj
+            </button>
+          </footer>
+        )}
       </div>
 
       <div className="home-side">

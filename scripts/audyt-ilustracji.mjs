@@ -28,7 +28,6 @@ const topics = allTopics(buildTree(loadContentFiles())).filter(
 )
 const browser = await chromium.launch()
 const page = await browser.newPage({ ...devices['Pixel 7'] })
-await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }))
 if (shotsDir) mkdirSync(shotsDir, { recursive: true })
 
 let total = 0

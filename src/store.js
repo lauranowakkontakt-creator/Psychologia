@@ -25,6 +25,22 @@ export function writeStored(key, value) {
   }
 }
 
+// Stan tylko na czas tego otwarcia aplikacji (np. egzamin w toku).
+export function readSession(key) {
+  try {
+    return JSON.parse(window.sessionStorage.getItem(key))
+  } catch {
+    return null
+  }
+}
+
+export function writeSession(key, value) {
+  try {
+    if (value === undefined) window.sessionStorage.removeItem(key)
+    else window.sessionStorage.setItem(key, JSON.stringify(value))
+  } catch {}
+}
+
 // Kłopoty, o których użytkowniczka powinna wiedzieć (pasek u góry, src/components/ProblemBar.jsx):
 //   'storage' – zapis w pamięci telefonu się nie udał, 'sync' – chmura odrzuciła zapis.
 let problem = null
