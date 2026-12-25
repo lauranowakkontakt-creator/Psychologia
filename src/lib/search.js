@@ -9,15 +9,24 @@ import { allTopics } from './content.js'
 // Normalizacja znak po znaku, tak żeby długość tekstu się nie zmieniała —
 // wtedy pozycja trafienia w tekście znormalizowanym = pozycja w oryginale,
 // co pozwala podświetlić dokładnie ten fragment, który użytkownik widzi.
-export function normalize(text) {
-  let out = ''
-  for (const ch of text) {
-    let n = ch.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
-    if (n === 'ł') n = 'l'
+//
+// Notatek jest kilka megabajtów, więc każdy znak spoza ASCII liczymy raz i pamiętamy.
+const folded = new Map()
+
+function fold(ch) {
+  let out = folded.get(ch)
+  if (out === undefined) {
+    out = ch.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    if (out === 'ł') out = 'l'
     // Znaki spoza alfabetu łacińskiego mogą się rozjechać na kilka — wtedy zostawiamy.
-    out += n.length === ch.length ? n : ch
+    if (out.length !== ch.length) out = ch
+    folded.set(ch, out)
   }
   return out
+}
+
+export function normalize(text) {
+  return text.replace(/[A-Z]+/g, (s) => s.toLowerCase()).replace(/[^\0-\x7f]/gu, fold)
 }
 
 export function queryWords(query) {
@@ -45,10 +54,10 @@ export function markdownToPlain(md) {
 
 // Wszystkie wystąpienia słów zapytania w tekście, jako [początek, koniec),
 // posortowane i bez nakładania się. Używane do fragmentów i do <mark> w notatce.
-export function findRanges(text, query) {
+// `hay` – tekst już znormalizowany (z indeksu), żeby nie liczyć go przy każdej literze.
+export function findRanges(text, query, hay = normalize(text)) {
   const words = Array.isArray(query) ? query : queryWords(query)
   if (!words.length) return []
-  const hay = normalize(text)
   const ranges = []
   for (const w of words) {
     let i = hay.indexOf(w)
@@ -84,8 +93,8 @@ export function buildIndex(root) {
 
 // Fragment tekstu wokół pierwszego trafienia, pocięty na kawałki
 // [{ text, hit }] — widok sam decyduje, jak podświetlić `hit`.
-export function snippet(text, words, radius = 70) {
-  const ranges = findRanges(text, words)
+export function snippet(text, words, radius = 70, hay = normalize(text)) {
+  const ranges = findRanges(text, words, hay)
   if (!ranges.length) {
     const short = text.length > radius * 2 ? text.slice(0, radius * 2).trimEnd() + '…' : text
     return [{ text: short, hit: false }]
@@ -137,10 +146,17 @@ export function search(index, query, limit = 50) {
     }
     if (!all) continue
     if (item.nTitle.startsWith(words[0])) score += 5
-    results.push({ path: item.path, title: item.title, trail: item.trail, score, snippet: snippet(item.text, words) })
+    results.push({ item, score })
   }
-  results.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title, 'pl', { numeric: true }))
-  return results.slice(0, limit)
+  results.sort((a, b) => b.score - a.score || a.item.title.localeCompare(b.item.title, 'pl', { numeric: true }))
+  // Fragmenty tylko dla wyników, które zobaczymy.
+  return results.slice(0, limit).map(({ item, score }) => ({
+    path: item.path,
+    title: item.title,
+    trail: item.trail,
+    score,
+    snippet: snippet(item.text, words, 70, item.nText),
+  }))
 }
 
 function countOf(hay, word) {

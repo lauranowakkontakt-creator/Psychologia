@@ -1,18 +1,17 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useContent } from '../content.jsx'
-import { EXAM_SIZES, examGroups, examResult, examVerdict, pickQuestions } from '../lib/exam.js'
-import { countLabel } from '../lib/format.js'
+import { EXAM_KEY, EXAM_SIZES, examGroups, examResult, examVerdict, packExam, pickQuestions, unpackExam } from '../lib/exam.js'
+import { countLabel, outOf, QUESTION_FORMS, QUESTION_OF } from '../lib/format.js'
 import { toHash } from '../lib/route.js'
 import { scopeOf } from '../lib/flashcards.js'
-import { useLearnScope } from '../hooks.js'
+import { useKeys, useLearnScope } from '../hooks.js'
+import { readSession, writeSession } from '../store.js'
 import { ScopeSwitch } from '../components/ScopeSwitch.jsx'
 import { safeInline } from '../sanitize.js'
 import { Topbar } from '../components/Topbar.jsx'
 
-const QUESTION_FORMS = ['pytanie', 'pytania', 'pytań']
-
 // Tryb egzaminu: wybór przedmiotów i liczby pytań, pytania jedno po drugim,
-// samoocena i wynik z listą notatek do powtórzenia. Bez zapisu — to próba, nie fiszki.
+// samoocena i wynik z listą notatek do powtórzenia. Wynik nie zmienia powtórek — to próba, nie fiszki.
 export function ExamView() {
   const { tree, cards: allCards } = useContent()
   const [scope, setScope] = useLearnScope(tree.sections)
@@ -24,25 +23,56 @@ export function ExamView() {
     setChosen([])
   }
   const [size, setSize] = useState(EXAM_SIZES[0])
-  const [questions, setQuestions] = useState(null)
-  const [answers, setAnswers] = useState({})
-  const [pos, setPos] = useState(0)
+  const [saved] = useState(() => unpackExam(readSession(EXAM_KEY), allCards))
+  const [questions, setQuestions] = useState(saved?.questions || null)
+  const [answers, setAnswers] = useState(saved?.answers || {})
+  const [pos, setPos] = useState(saved?.pos || 0)
   const [shown, setShown] = useState(false)
+
+  useEffect(() => {
+    writeSession(EXAM_KEY, questions ? packExam({ questions, answers, pos }) : undefined)
+  }, [questions, answers, pos])
 
   const available = chosen.length ? groups.filter((g) => chosen.includes(g.name)).reduce((n, g) => n + g.count, 0) : cards.length
 
-  const start = () => {
-    setQuestions(pickQuestions(cards, chosen, size))
+  const begin = (list) => {
+    setQuestions(list)
     setAnswers({})
     setPos(0)
     setShown(false)
+    window.scrollTo(0, 0)
   }
+  const start = () => begin(pickQuestions(cards, chosen, size))
 
   const answer = (knew) => {
     setAnswers((a) => ({ ...a, [questions[pos].id]: knew }))
     setPos((p) => p + 1)
     setShown(false)
   }
+
+  // Wcześniejszy koniec: wynik z pytań, na które już padła odpowiedź.
+  const finish = () => {
+    if (!pos) {
+      setQuestions(null)
+      return
+    }
+    setQuestions((list) => list.slice(0, pos))
+    setShown(false)
+    window.scrollTo(0, 0)
+  }
+
+  // Na komputerze: spacja albo Enter odsłania odpowiedź, 1 – nie wiedziałam, 2 – wiedziałam.
+  useKeys((key) => {
+    if (!questions || pos >= questions.length) return false
+    if (!shown) {
+      if (key !== ' ' && key !== 'Enter') return false
+      setShown(true)
+      return true
+    }
+    if (key !== '1' && key !== '2') return false
+    answer(key === '2')
+    return true
+  })
 
   const toggle = (name) => setChosen((list) => (list.includes(name) ? list.filter((n) => n !== name) : [...list, name]))
 
@@ -99,7 +129,7 @@ export function ExamView() {
         <header className="page-head">
           <p className="eyebrow">Wynik</p>
           <h1 className="title-xl">{result.percent}%</h1>
-          <p className="muted page-sub">{result.known} z {countLabel(result.total, QUESTION_FORMS)}. {examVerdict(result.percent)}</p>
+          <p className="muted page-sub">{outOf(result.known, result.total, QUESTION_OF)}. {examVerdict(result.percent)}</p>
         </header>
         <div className="progress exam-progress" role="progressbar" aria-label="Wynik egzaminu" aria-valuemin={0} aria-valuemax={100} aria-valuenow={result.percent}>
           <span style={{ width: `${result.percent}%` }} />
@@ -123,8 +153,13 @@ export function ExamView() {
           </section>
         )}
 
+        {result.missed.length > 0 && (
+          <button type="button" className="btn-accent wide-btn exam-again" onClick={() => begin(pickQuestions(result.missed, [], result.missed.length))}>
+            Powtórz to, co nie weszło ({result.missed.length})
+          </button>
+        )}
         <div className="error-actions">
-          <button type="button" className="btn-accent wide-btn" onClick={start}>Nowy zestaw</button>
+          <button type="button" className={result.missed.length ? 'text-link' : 'btn-accent wide-btn'} onClick={start}>Nowy zestaw</button>
           <button type="button" className="text-link" onClick={() => setQuestions(null)}>Zmień zakres</button>
         </div>
       </>
@@ -155,11 +190,16 @@ export function ExamView() {
                 <span className="grade-name">Wiedziałam</span>
               </button>
             </div>
+            <p className="muted keys-hint">Klawisze 1 i 2</p>
           </>
         ) : (
           <button type="button" className="btn-accent flashcard-show" onClick={() => setShown(true)}>Pokaż odpowiedź</button>
         )}
+        {!shown && <p className="muted keys-hint">Spacja</p>}
       </section>
+      <div className="error-actions">
+        <button type="button" className="text-link" onClick={finish}>{pos ? 'Zakończ i zobacz wynik' : 'Zmień zakres'}</button>
+      </div>
     </>
   )
 }

@@ -43,6 +43,17 @@ export default defineConfig(({ mode }) => ({
       '@source': fileURLToPath(new URL(`./src/source/${mode === 'firebase' ? 'firebase' : 'local'}.js`, import.meta.url)),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // Biblioteki osobno: po poprawce w aplikacji telefon pobiera tylko mały plik z jej kodem.
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined
+          return /node_modules\/(@firebase|firebase|idb)\//.test(id) ? 'firebase' : 'biblioteki'
+        },
+      },
+    },
+  },
   // Projekt leży na dysku exFAT, gdzie macOS nie zgłasza zmian w plikach —
   // bez sprawdzania co chwilę (polling) podgląd nie odświeża się po edycji notatek.
   server: { watch: { usePolling: true, interval: 300 } },
@@ -51,6 +62,8 @@ export default defineConfig(({ mode }) => ({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      // Rejestruje i odświeża src/pwa.js — wtyczka przeładowywałaby stronę w środku czytania.
+      injectRegister: false,
       devOptions: { enabled: false },
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       workbox: {
@@ -66,34 +79,6 @@ export default defineConfig(({ mode }) => ({
         skipWaiting: true,
         clientsClaim: true,
         cleanupOutdatedCaches: true,
-        // Czcionki Geist i Newsreader z Google Fonts — po pierwszym pobraniu
-        // zostają w pamięci, więc bez internetu notatki wyglądają tak samo.
-        runtimeCaching: [
-          // Atlas mózgu ładuje three.js z CDN — po pierwszym otwarciu działa też bez internetu.
-          {
-            urlPattern: /^https:\/\/(cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net)\/.*/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'atlas-three',
-              expiration: { maxEntries: 8, maxAgeSeconds: 60 * 60 * 24 * 365 },
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
-          {
-            urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-            handler: 'StaleWhileRevalidate',
-            options: { cacheName: 'google-fonts-css' },
-          },
-          {
-            urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'google-fonts-files',
-              expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 365 },
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
-        ],
       },
       manifest: {
         name: 'Psycho — notatki z psychologii',

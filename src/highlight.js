@@ -1,4 +1,5 @@
 import { findRanges } from './lib/search.js'
+import { readableBlocks } from './lib/speech.js'
 import { findQuote, splitRanges } from './lib/textRanges.js'
 
 // Owijanie fragmentów gotowego HTML-a notatki w <mark>: trafienia z wyszukiwarki
@@ -59,16 +60,5 @@ export function applyUserHighlights(root, items) {
   }
 }
 
-// Tekst do czytania na głos: akapity, listy, tabele i ramki — bez rysunków SVG.
-export function readableText(root) {
-  const blocks = root.querySelectorAll('p, li, h2, h3, h4, td, th, blockquote, .fig-title, .step-name')
-  const out = []
-  for (const el of blocks) {
-    if (el.closest('svg')) continue
-    // Element zawierający inny blok czytamy przez ten blok (np. <li> z <p>).
-    if (el.querySelector('p, li, td')) continue
-    const t = el.textContent.replace(/\s+/g, ' ').trim()
-    if (t) out.push(/[.!?:;]$/.test(t) ? t : `${t}.`)
-  }
-  return out.join(' ')
-}
+// Tekst do czytania na głos: cała treść po kolei, razem z ramkami — bez rysunków SVG.
+export const readableText = (root) => readableBlocks(root).join(' ')

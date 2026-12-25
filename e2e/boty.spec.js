@@ -6,7 +6,8 @@ import { expect, open, test } from './fixtures.js'
 //  - „klikacz atlasu” otwiera atlas mózgu tak jak na telefonie (w ramce aplikacji) i klika każdą
 //    pozycję w każdej zakładce; po każdym kliknięciu panel musi mieć tytuł, pasek wyboru pod modelem
 //    musi pokazywać to samo, a nic nie może wystawać poza ekran,
-//  - „bez internetu” sprawdza, że atlas nie potrzebuje żadnego serwera poza aplikacją (three.js jest w paczce).
+//  - „wędrowiec” klika losowo, wraca i idzie dalej – ekran nigdy nie może być pusty,
+//  - „bez obcych serwerów” sprawdza, że aplikacja i atlas nie pobierają niczego z zewnątrz.
 // Błędy konsoli zbiera fixture (fixtures.js) – każdy test kończy się błędem, jeśli jakiś był.
 
 const MAX_PAGES = 400
@@ -202,18 +203,84 @@ test.describe('Bot-klikacz atlasu (w aplikacji)', () => {
   })
 })
 
-test('Atlas działa bez internetu: żadnych zapytań poza aplikację (poza czcionkami)', async ({ page, baseURL }) => {
-  const outside = []
-  page.on('request', (r) => {
-    const url = r.url()
-    if (url.startsWith('data:') || url.startsWith('blob:') || url.startsWith(baseURL)) return
-    if (/fonts\.(googleapis|gstatic)\.com/.test(url)) return
-    outside.push(url)
+test.describe('Bez obcych serwerów', () => {
+  // Czcionki, three.js i siatki mózgu są w paczce: ani jedno zapytanie nie wychodzi poza aplikację.
+  for (const [name, path] of [['aplikacja', './'], ['atlas', 'atlas/index.html?theme=night']]) {
+    test(`${name} niczego nie pobiera z zewnątrz`, async ({ page, baseURL }) => {
+      const outside = []
+      page.on('request', (r) => {
+        const url = r.url()
+        if (!url.startsWith('data:') && !url.startsWith('blob:') && !url.startsWith(baseURL)) outside.push(url)
+      })
+      await page.route(/^https?:\/\/(?!localhost)/, (route) => route.abort())
+      await page.goto(path)
+      if (name === 'atlas') await page.waitForFunction(() => window.THREE?.OrbitControls && window.ATLAS, null, { timeout: 60_000 })
+      else await expect(page.locator('main.page')).not.toBeEmpty()
+      const fonts = await page.evaluate(async () => {
+        await document.fonts.ready
+        return ['16px Geist', '16px Newsreader'].map((f) => document.fonts.check(f) && [...document.fonts].some((x) => f.includes(x.family.replace(/"/g, ''))))
+      })
+      expect(fonts, 'czcionki aplikacji się nie wczytały').toEqual([true, true])
+      expect(outside).toEqual([])
+    })
+  }
+})
+
+// Klika na oślep to, co akurat widać, i co chwilę wraca przyciskiem „wstecz” albo „dalej”,
+// tak jak ktoś, kto szuka po aplikacji. Losowanie ma stały początek, więc błąd da się powtórzyć.
+function randomFrom(seed) {
+  let s = seed
+  return (n) => {
+    s = (s * 1103515245 + 12345) % 2147483648
+    return Math.floor((s / 2147483648) * n)
+  }
+}
+
+test.describe('Bot-wędrowiec', () => {
+  test.setTimeout(120_000)
+  for (const seed of [7, 42, 2025]) {
+    test(`losowe chodzenie po aplikacji, wstecz i dalej (ziarno ${seed})`, async ({ page }) => {
+      const pick = randomFrom(seed)
+      const trail = []
+      await open(page)
+      for (let step = 0; step < 45; step++) {
+        const roll = pick(10)
+        if (roll < 2 && trail.length > 1) {
+          await page.goBack()
+          trail.push('wstecz')
+        } else if (roll === 2 && trail.length > 1) {
+          await page.goForward()
+          trail.push('dalej')
+        } else {
+          // Atlas (ciężki render 3D) ma własnego bota.
+          const did = await page.evaluate((r) => {
+            const all = [...document.querySelectorAll('main.page a[href^="#/"], main.page button, .topbar a, .topbar button')].filter(
+              (el) => el.getClientRects().length && !el.disabled && !/atlas/.test(el.getAttribute('href') || '')
+                && !/drukuj|kopię|słuch|czytaj|odtw/i.test(`${el.textContent} ${el.getAttribute('aria-label') || ''}`),
+            )
+            const el = all[r % all.length]
+            if (!el) return 'nic do kliknięcia'
+            el.click()
+            return (el.textContent.trim() || el.getAttribute('aria-label') || el.tagName).slice(0, 40)
+          }, pick(1000))
+          trail.push(did)
+        }
+        const where = () => `krok ${step}: ${page.url()} po: ${trail.slice(-6).join(' > ')}`
+        await expect(page.locator('main.page'), where()).not.toBeEmpty()
+        await expect(page.getByText('Nie ma takiej strony'), where()).toHaveCount(0)
+        const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+        expect(wide, `jazda w bok, ${where()}`).toBeLessThanOrEqual(1)
+      }
+    })
+  }
+
+  test('szybkie przełączanie ekranów kończy się na ostatnim', async ({ page }) => {
+    await open(page)
+    for (const h of ['studia', 'powtorki', 'egzamin', 'postep', 'mapa', 'dopiski', 'szukaj', 'kursy']) {
+      await page.evaluate((x) => { window.location.hash = `#/${x}` }, h)
+    }
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Kursy')
+    await page.goBack()
+    await expect(page).toHaveURL(/#\/szukaj$/)
   })
-  await page.route(/^https?:\/\/(?!localhost)/, (route) =>
-    /fonts\.(googleapis|gstatic)\.com/.test(route.request().url()) ? route.fallback() : route.abort(),
-  )
-  await page.goto('atlas/index.html?theme=night')
-  await page.waitForFunction(() => window.THREE && window.THREE.OrbitControls && window.ATLAS, null, { timeout: 60_000 })
-  expect(outside).toEqual([])
 })

@@ -2,12 +2,12 @@ import { useMemo, useState } from 'react'
 import { useContent } from '../content.jsx'
 import { cardGroup, scopeOf } from '../lib/flashcards.js'
 import { examGroups, pickQuestions } from '../lib/exam.js'
-import { cardStats, dueCards, grade, GRADES, previewInterval } from '../lib/srs.js'
+import { cardStats, dueCards, grade, GRADES, previewInterval, withEntry } from '../lib/srs.js'
 import { CARD_FORMS, countLabel, DAY_FORMS } from '../lib/format.js'
 import { findNode } from '../lib/content.js'
 import { REVIEW_PATH, toHash } from '../lib/route.js'
 import { navigate } from '../router.js'
-import { useLearnScope, useSrs } from '../hooks.js'
+import { useKeys, useLearnScope, useSrs } from '../hooks.js'
 import { useStored } from '../store.js'
 import { safeInline } from '../sanitize.js'
 import { Topbar } from '../components/Topbar.jsx'
@@ -83,10 +83,17 @@ function Session({ pool, all }) {
   const [pos, setPos] = useState(0)
   const [shown, setShown] = useState(false)
   const [done, setDone] = useState(0)
+  // Poprawka pomyłki: `last` to fiszka oceniona przed chwilą (i kolejka sprzed oceny),
+  // `redo` – jej wpis sprzed oceny, od którego liczy się ocena poprawiona.
+  const [last, setLast] = useState(null)
+  const [redo, setRedo] = useState(null)
   const card = queue[pos]
+  const base = (state) => (redo ? withEntry(state, card.id, redo.entry) : state)
 
   const rate = (value) => {
-    setSrs((s) => grade(s, card.id, value))
+    setLast({ queue, pos, entry: redo ? redo.entry : srs[card.id] })
+    setRedo(null)
+    setSrs((s) => grade(base(s), card.id, value))
     setDone((n) => n + 1)
     // „Nie wiem” — ta sama fiszka wraca jeszcze na końcu dzisiejszej serii.
     if (value === 0) setQueue((q) => [...q, card])
@@ -94,11 +101,38 @@ function Session({ pool, all }) {
     setShown(false)
   }
 
+  const fix = () => {
+    setQueue(last.queue)
+    setPos(last.pos)
+    setRedo({ entry: last.entry })
+    setLast(null)
+    setDone((n) => n - 1)
+    setShown(true)
+  }
+  const fixButton = last && (
+    <button type="button" className="text-link grade-fix" onClick={fix}>Popraw poprzednią ocenę</button>
+  )
+
   const more = () => {
+    setLast(null)
     setQueue(pickQuestions(pool, [], EXTRA))
     setPos(0)
     setShown(false)
   }
+
+  // Na komputerze: spacja albo Enter odsłania odpowiedź, 1–4 to oceny po kolei.
+  useKeys((key) => {
+    if (!card) return false
+    if (!shown) {
+      if (key !== ' ' && key !== 'Enter') return false
+      setShown(true)
+      return true
+    }
+    const g = GRADES[Number(key) - 1]
+    if (!g) return false
+    rate(g.value)
+    return true
+  })
 
   if (!card) {
     return (
@@ -114,6 +148,7 @@ function Session({ pool, all }) {
             Powtórz jeszcze {Math.min(EXTRA, pool.length)}
           </button>
         )}
+        {fixButton}
       </section>
     )
   }
@@ -133,16 +168,19 @@ function Session({ pool, all }) {
             {GRADES.map((g) => (
               <button key={g.value} type="button" className={`grade-btn grade-${g.value}`} onClick={() => rate(g.value)}>
                 <span className="grade-name">{g.label}</span>
-                <span className="grade-when">{when(previewInterval(srs, card.id, g.value), g.value)}</span>
+                <span className="grade-when">{when(previewInterval(base(srs), card.id, g.value), g.value)}</span>
               </button>
             ))}
           </div>
+          <p className="muted keys-hint">Klawisze 1–4</p>
         </>
       ) : (
         <button type="button" className="btn-accent flashcard-show" onClick={() => setShown(true)}>
           Pokaż odpowiedź
         </button>
       )}
+      {!shown && <p className="muted keys-hint">Spacja</p>}
+      {!shown && fixButton}
     </section>
   )
 }

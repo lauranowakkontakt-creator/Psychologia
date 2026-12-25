@@ -44,7 +44,6 @@ const PARTS={
   </g>
   <g aria-hidden="true">
     <text x="30" y="20">dendryty z kolcami</text>
-    <text x="104" y="106" text-anchor="middle" style="font-size:10px;opacity:0"></text>
     <text x="140" y="203" text-anchor="middle" style="font-size:10.5px">ciało komórki</text>
     <text x="196" y="124" style="font-size:10.5px">wzgórek aksonu</text>
     <text x="300" y="196" text-anchor="middle" style="font-size:10.5px">osłonka mielinowa</text>
@@ -55,7 +54,6 @@ const PARTS={
   const show=el=>{
     const p=PARTS[el.dataset.part]; svg.querySelectorAll(".part").forEach(x=>x.classList.toggle("on",x===el));
     info.innerHTML=`<b>${esc(p[0])}.</b> ${esc(p[1])}`;
-    if(el.dataset.part==="synapsa"&&window.ATLAS&&window.ATLAS.goSynapse) { /* opis wystarczy, rysunek synapsy jest niżej */ }
   };
   svg.querySelectorAll(".part").forEach(el=>{el.addEventListener("click",()=>show(el));el.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();show(el);}});});
 })();
@@ -114,7 +112,6 @@ function drawSynapse(mode){
     <text x="30" y="150" style="font-size:10px">transporter</text>
     <text x="362" y="104" style="font-size:10px">wychwyt</text>
     <text x="372" y="198" style="font-size:10px">enzym</text>
-    <text x="230" y="186" text-anchor="middle" style="font-size:10px;opacity:0">receptory</text>
     <text x="230" y="262" text-anchor="middle">neuron odbierający (postsynaptyczny)</text>
     <text x="230" y="278" text-anchor="middle" style="font-size:10.5px">receptory na błonie · odpowiedź: ${SYN[mode][2]}</text>
     <text x="230" y="168" text-anchor="middle" style="font-size:10px;opacity:.9">szczelina synaptyczna</text>
@@ -133,11 +130,11 @@ const NT=[
  ["GABA","Główny hamujący; interneurony, prążkowie, móżdżek","Hamowanie, rytmy mózgowe, wyciszenie lęku","Jonotropowy GABA-A (szybki) i metabotropowy GABA-B","Benzodiazepiny, alkohol i barbiturany wzmacniają GABA-A; przewlekły alkohol zmniejsza liczbę receptorów; deficyt interneuronów PV w schizofrenii","gaba"],
  ["Glicyna","Rdzeń kręgowy i pień mózgu","Hamowanie (drugi przekaźnik hamujący po GABA)","Jonotropowy","Zaburzenia ruchu przy zablokowaniu (np. strychnina)",""],
  ["Dopamina","Pole brzuszne nakrywki, istota czarna, podwzgórze","Chcenie i przewidywanie nagrody, ruch, pamięć robocza","Metabotropowe D1–D5","Psychoza (nadmiar w drodze mezolimbicznej), Parkinson (niedobór), ADHD, uzależnienia","da"],
- ["Serotonina (5-HT)","Jądra szwu; ok. 80% w jelitach","Nastrój, impulsywność, sen, łaknienie, ból","Siedem klas; prawie wszystkie metabotropowe","SSRI w depresji, lęku, OCD; psychodeliki działają przez 5-HT2A; zespół serotoninowy","5ht"],
+ ["Serotonina (5-HT)","Jądra szwu; ok. 90% w jelitach","Nastrój, impulsywność, sen, łaknienie, ból","Siedem klas; prawie wszystkie metabotropowe","SSRI w depresji, lęku, OCD; psychodeliki działają przez 5-HT2A; zespół serotoninowy","5ht"],
  ["Noradrenalina","Miejsce sinawe","Czujność, uwaga, reakcja „walcz albo uciekaj”","Metabotropowe α1, α2, β","Panika, PTSD (prazosyna), ADHD (atomoksetyna), SNRI","na"],
  ["Adrenalina","Rdzeń nadnerczy (i nieliczne neurony pnia)","Szybka reakcja stresowa, w ok. 2 minuty","Metabotropowe α i β","Przy ataku paniki objawy ciała (kołatanie serca, drżenie) wynikają z jej wyrzutu",""],
  ["Acetylocholina","Jądro Meynerta, przegroda, pień; nerwy ruchowe i przywspółczulne","Uwaga, pamięć, sen REM, skurcz mięśni","Nikotynowe (jonotropowe) i muskarynowe (metabotropowe)","Alzheimer (inhibitory AChE), miastenia, delirium po lekach antycholinergicznych","ach"],
- ["Histamina","Jądro guzowo-suteczkowe podwzgórza","Czuwanie","Metabotropowe H1–H4","Senność po lekach przeciwhistaminowych i części przeciwpsychotycznych",""],
+ ["Histamina","Jądro guzowo-suteczkowate podwzgórza","Czuwanie","Metabotropowe H1–H4","Senność po lekach przeciwhistaminowych i części przeciwpsychotycznych",""],
  ["Oreksyna (hipokretyna)","Boczne podwzgórze","Utrzymanie czuwania, motywacja","Metabotropowe","Narkolepsja (utrata neuronów); antagoniści oreksyny w bezsenności",""],
  ["Opioidy endogenne (endorfiny)","Podwzgórze, istota szara okołowodociągowa, jądro półleżące","Ból, przyjemność, przywiązanie, kojące działanie bliskości","Metabotropowe μ, δ, κ","Uzależnienie od opioidów; naltrekson; hipotezy w samouszkodzeniach",""],
  ["Substancja P","Rdzeń kręgowy, pień, ciało migdałowate","Przekazywanie bólu, reakcja stresowa","Metabotropowy NK1","Cel badań nad bólem i lękiem",""],
@@ -154,10 +151,9 @@ const groups=[...new Set(DRUGS.map(d=>d.group))];
 $("#druglist").innerHTML=groups.map(g=>`<div class="group"><h4>${esc(g)}</h4><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(290px,1fr))">`+DRUGS.filter(d=>d.group===g).map(d=>`<div class="cellcard"><h5>${esc(d.name)}</h5><div class="w">${esc(d.examples)}</div><p>${esc(d.action)}</p><p style="margin-top:6px"><b>Do czego:</b> ${esc(d.use)}</p><p class="row-wrap" style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap"><button class="chip" data-drugshow="${d.id}">Pokaż na mózgu</button><button class="chip" data-drugsyn="${d.mode==="none"?"normal":d.mode}">Pokaż na synapsie</button></p></div>`).join("")+`</div></div>`).join("")+`<p class="src">Opisy mają charakter edukacyjny i nie zastępują ulotki ani konsultacji lekarskiej. Nazwy substancji podano jako przykłady grup.</p>`;
 document.querySelectorAll("[data-drugshow]").forEach(b=>b.onclick=()=>window.ATLAS&&window.ATLAS.showDrug(b.dataset.drugshow));
 function goSynapse(mode){
-  document.querySelectorAll("#tabs button").forEach(x=>x.setAttribute("aria-selected",x.dataset.tab==="cells"));
-  document.querySelectorAll(".tabpanel").forEach(p=>p.hidden=p.id!=="tab-cells");
+  openTab("cells");
   drawSynapse(SYN[mode]?mode:"normal");
-  const t=document.querySelector(".synapse"); if(t) t.scrollIntoView({block:"center",behavior:"smooth"});
+  const t=document.querySelector(".synapse"); if(t) t.scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
 }
 document.querySelectorAll("[data-drugsyn]").forEach(b=>b.onclick=()=>goSynapse(b.dataset.drugsyn));
 const prev=window.__afterApp; window.__afterApp=function(){ if(window.ATLAS) window.ATLAS.goSynapse=goSynapse; if(prev) prev(); };
@@ -169,8 +165,18 @@ const json=JSON.stringify(DATA,null,2);
 $("#jsonpre").textContent=json.slice(0,4000)+"\n… ("+Math.round(json.length/1024)+" KB łącznie)";
 $("#copyjson").onclick=async()=>{try{await navigator.clipboard.writeText(json);$("#copyok").textContent="Skopiowano do schowka.";}catch(e){$("#copyok").textContent="Przeglądarka zablokowała schowek. Zaznacz tekst ręcznie.";$("#jsonpre").textContent=json;}};
 
-document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{
-  document.querySelectorAll("#tabs button").forEach(x=>x.setAttribute("aria-selected",x===b));
-  document.querySelectorAll(".tabpanel").forEach(p=>p.hidden=p.id!=="tab-"+b.dataset.tab);
+// zakładki: dotknięcie albo strzałki w lewo i w prawo; wybrana dosuwa się na widok
+function openTab(id){
+  document.querySelectorAll("#tabs button").forEach(x=>{
+    const on=x.dataset.tab===id; x.setAttribute("aria-selected",on); x.tabIndex=on?0:-1;
+    if(on){ const nav=x.parentElement; nav.scrollLeft=x.offsetLeft-nav.offsetLeft-(nav.clientWidth-x.offsetWidth)/2; }
+  });
+  document.querySelectorAll(".tabpanel").forEach(p=>p.hidden=p.id!=="tab-"+id);
+}
+document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>openTab(b.dataset.tab));
+$("#tabs").addEventListener("keydown",e=>{
+  const step=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0; if(!step) return;
+  const all=[...document.querySelectorAll("#tabs button")], next=all[(all.indexOf(document.activeElement)+step+all.length)%all.length];
+  e.preventDefault(); openTab(next.dataset.tab); next.focus();
 });
 })();

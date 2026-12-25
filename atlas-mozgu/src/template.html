@@ -5,8 +5,7 @@
 <link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Atlas mózgu i zaburzeń psychicznych</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../fonts/fonts.css">
 <script>
 /* Motyw jak w aplikacji Psycho: ?theme=night|day albo wiadomość z aplikacji; samodzielnie – według systemu. */
 (function(){
@@ -72,7 +71,8 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible,summary:focus-
 .stage{padding:10px;position:sticky;top:10px}
 @media (max-width:900px){.stage{position:static}}
 .stage-top{display:flex;gap:8px;align-items:center;margin-bottom:8px}
-@media (max-width:520px){.stage-top{flex-wrap:wrap}.viewscroll{flex-basis:100%}#views{display:flex;flex-wrap:wrap;border-radius:12px}#views button{flex:1 1 auto}}
+/* telefon: 3D/2D na całą szerokość, pod nim siedem widoków w dwóch równych rzędach (3 + 4) */
+@media (max-width:520px){.stage-top{flex-wrap:wrap}.viewscroll,#dim{flex:1 1 100%}#dim button{flex:1}#views{display:grid;grid-template-columns:repeat(12,1fr)}#views button{grid-column:span 3;padding:8px 2px}#views button:nth-child(-n+3){grid-column:span 4}.embedded .wrap{padding-left:0;padding-right:0}}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface2);flex-wrap:nowrap}
 .seg button{font-size:13px;border:0;background:transparent;color:var(--ink);padding:8px 11px;cursor:pointer;min-height:38px;white-space:nowrap}
 .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);font-weight:600}
@@ -90,9 +90,9 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible,summary:focus-
 .hint{position:absolute;left:10px;bottom:8px;font-size:11.5px;color:var(--muted);pointer-events:none;text-shadow:0 0 6px var(--surface)}
 .tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12px;padding:5px 9px;border-radius:8px;max-width:300px;transform:translate(-50%,-135%);opacity:0;transition:opacity .1s;z-index:4;white-space:normal}
 #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.lbl{position:absolute;left:0;top:0;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--surface) 90%,transparent);border:1.5px solid var(--c,var(--sel));color:var(--ink);white-space:nowrap;will-change:transform;box-shadow:0 2px 10px rgba(0,0,0,.25)}
-.lbl::before{content:"";position:absolute;left:50%;top:100%;width:1.5px;height:9px;background:var(--c,var(--sel))}
-.lbl::after{content:"";position:absolute;left:calc(50% - 3.5px);top:calc(100% + 8px);width:8px;height:8px;border-radius:50%;background:var(--c,var(--sel))}
+.lbl{position:absolute;left:0;top:0;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--surface) 92%,transparent);border:1.5px solid var(--c,var(--sel));color:var(--ink);white-space:nowrap;will-change:transform;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.lbl-dot{position:absolute;left:0;top:0;width:8px;height:8px;border-radius:50%;background:var(--c,var(--sel))}
+.lbl-line{position:absolute;left:0;top:0;height:1.5px;background:var(--c,var(--sel));transform-origin:0 50%}
 .scale{position:absolute;right:10px;top:10px;background:color-mix(in srgb,var(--surface) 90%,transparent);border:1px solid var(--line);border-radius:12px;padding:7px 10px;font-size:11px;color:var(--muted);width:200px;backdrop-filter:blur(8px)}
 .scale .grad{height:9px;border-radius:5px;background:linear-gradient(90deg,#2a66eb,#f0f0f4,#eb4a2e);margin:5px 0 2px}
 .scale .ends{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
@@ -102,8 +102,15 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible,summary:focus-
 @media (max-width:520px){
   /* telefon: legenda nie zasłania mózgu, tylko leży pod nim w jednym rzędzie */
   .legend{position:static;flex-direction:row;flex-wrap:wrap;gap:4px 12px;border:0;border-top:1px solid var(--line);border-radius:0;background:var(--surface);backdrop-filter:none;padding:7px 10px}
-  .scale{width:165px}
+  .scale{position:static;width:auto;border:0;border-top:1px solid var(--line);border-radius:0;background:var(--surface);backdrop-filter:none}
+  /* podpowiedź leży na modelu, a nie na legendzie */
+  .hint{position:absolute;bottom:auto;top:8px}
 }
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:14px}
+.ready .loading{display:none}
+.no3d{margin:8px 0 0;font-size:13px;color:var(--muted)}
+#warstwy.flat:not(:has(#t-enigma:not([hidden]))){display:none}
+button:disabled{opacity:.45;cursor:default}
 .hint.gone{opacity:0;transition:opacity .4s}
 /* pasek „co jest wybrane” pod modelem – na telefonie opis jest daleko w dole, więc tu jest skrót i skok do opisu */
 .selbar{display:flex;align-items:center;gap:8px;margin-top:8px;padding:8px 8px 8px 12px;border:1px solid var(--line);border-left:4px solid var(--c,var(--sel));border-radius:12px;background:var(--surface2)}
@@ -298,11 +305,13 @@ details.more summary{cursor:pointer;font-size:13.5px;font-weight:600;min-height:
         <div class="scale" id="scale" hidden><div id="scale-label"></div><div class="grad"></div><div class="ends"><span id="scale-min"></span><span>0</span><span id="scale-max"></span></div></div>
         <div class="hint" id="hint">Przeciągnij, żeby obrócić · dotknij obszaru</div>
         <div class="tip" id="tip"></div>
+        <div class="loading" role="status">Wczytuję model mózgu…</div>
       </div>
+      <p class="no3d" id="no3d" hidden>Ta przeglądarka nie obsługuje grafiki 3D, więc atlas pokazuje przekroje 2D.</p>
       <div class="selbar" id="selbar" hidden><span class="selbar-dot" aria-hidden="true"></span><div class="selbar-txt"><b id="selbar-name"></b><span id="selbar-sum"></span></div><button class="tbtn selbar-more" id="selbar-more">Opis</button><button class="tbtn selbar-x" id="selbar-x" aria-label="Wyczyść wybór">×</button></div>
       <div id="flatinfo" class="flatinfo" hidden></div>
       <div class="controls">
-        <div class="cgroup">
+        <div class="cgroup" id="warstwy">
           <h2>Warstwy</h2>
           <div class="row-wrap">
             <button class="tbtn" id="t-glass" aria-pressed="false">Przezroczysta kora</button>
@@ -334,26 +343,26 @@ details.more summary{cursor:pointer;font-size:13.5px;font-weight:600;min-height:
     <aside class="card panel" id="panel" aria-live="polite"></aside>
   </section>
   <nav class="tabs" role="tablist" id="tabs">
-    <button role="tab" aria-selected="true" data-tab="dis">Zaburzenia</button>
-    <button role="tab" aria-selected="false" data-tab="reg">Obszary mózgu</button>
-    <button role="tab" aria-selected="false" data-tab="net">Sieci i obwody</button>
-    <button role="tab" aria-selected="false" data-tab="cells">Komórki i synapsa</button>
-    <button role="tab" aria-selected="false" data-tab="nt">Neuroprzekaźniki</button>
-    <button role="tab" aria-selected="false" data-tab="drugs">Leki i związki</button>
-    <button role="tab" aria-selected="false" data-tab="read">Jak to czytać · źródła</button>
-    <button role="tab" aria-selected="false" data-tab="json">Dane</button>
+    <button role="tab" id="tabbtn-dis" aria-controls="tab-dis" aria-selected="true" data-tab="dis">Zaburzenia</button>
+    <button role="tab" id="tabbtn-reg" aria-controls="tab-reg" aria-selected="false" data-tab="reg">Obszary mózgu</button>
+    <button role="tab" id="tabbtn-net" aria-controls="tab-net" aria-selected="false" data-tab="net">Sieci i obwody</button>
+    <button role="tab" id="tabbtn-cells" aria-controls="tab-cells" aria-selected="false" data-tab="cells">Komórki i synapsa</button>
+    <button role="tab" id="tabbtn-nt" aria-controls="tab-nt" aria-selected="false" data-tab="nt">Neuroprzekaźniki</button>
+    <button role="tab" id="tabbtn-drugs" aria-controls="tab-drugs" aria-selected="false" data-tab="drugs">Leki i związki</button>
+    <button role="tab" id="tabbtn-read" aria-controls="tab-read" aria-selected="false" data-tab="read">Jak to czytać · źródła</button>
+    <button role="tab" id="tabbtn-json" aria-controls="tab-json" aria-selected="false" data-tab="json">Dane</button>
   </nav>
 
-  <section class="tabpanel" id="tab-dis"></section>
-  <section class="tabpanel" id="tab-reg" hidden>
+  <section class="tabpanel" role="tabpanel" aria-labelledby="tabbtn-dis" id="tab-dis"></section>
+  <section class="tabpanel" role="tabpanel" aria-labelledby="tabbtn-reg" id="tab-reg" hidden>
     <input class="search" id="regsearch" type="search" placeholder="Szukaj obszaru, np. hipokamp, nagroda, pamięć" aria-label="Szukaj obszaru">
     <div id="reglist"></div>
   </section>
-  <section class="tabpanel" id="tab-net" hidden>
+  <section class="tabpanel" role="tabpanel" aria-labelledby="tabbtn-net" id="tab-net" hidden>
     <p class="lead">Współczesna psychiatria biologiczna coraz rzadziej szuka „jednego miejsca” dla zaburzenia. Większość objawów lepiej opisują sieci, czyli obszary, które pracują razem. Dotknij sieci, żeby zaświeciły jej węzły i połączyły się liniami.</p>
     <div class="grid" id="netlist"></div>
   </section>
-  <section class="tabpanel" id="tab-cells" hidden>
+  <section class="tabpanel" role="tabpanel" aria-labelledby="tabbtn-cells" id="tab-cells" hidden>
     <div class="cells">
       <div>
         <div class="card neuron">
@@ -374,15 +383,15 @@ details.more summary{cursor:pointer;font-size:13.5px;font-weight:600;min-height:
       </div>
     </div>
   </section>
-  <section class="tabpanel" id="tab-nt" hidden>
+  <section class="tabpanel" role="tabpanel" aria-labelledby="tabbtn-nt" id="tab-nt" hidden>
     <p class="lead">Dotknij „Pokaż szlak”, a atlas zaświeci skąd i dokąd dany przekaźnik przekazuje sygnał. Kolumna „Receptory” mówi, jak szybko działa: jonotropowe (kanały jonowe) szybko, metabotropowe (białko G) wolno, ale długo.</p>
     <div class="tablewrap"><table id="nttable"></table></div>
   </section>
-  <section class="tabpanel" id="tab-drugs" hidden>
+  <section class="tabpanel" role="tabpanel" aria-labelledby="tabbtn-drugs" id="tab-drugs" hidden>
     <p class="lead">Leki działają na synapsy: blokują wychwyt zwrotny, rozkład przekaźnika albo receptory. „Pokaż na mózgu” podświetla szlaki, na które działa dana grupa, a „Pokaż na synapsie” pokazuje mechanizm.</p>
     <div id="druglist"></div>
   </section>
-  <section class="tabpanel" id="tab-read" hidden>
+  <section class="tabpanel" role="tabpanel" aria-labelledby="tabbtn-read" id="tab-read" hidden>
     <div class="prose">
       <h3 style="font-family:var(--font-read);font-weight:500;font-size:20px;margin-top:0">Jak czytać połączenia „zaburzenie → obszar”</h3>
       <ul>
@@ -402,7 +411,7 @@ details.more summary{cursor:pointer;font-size:13.5px;font-weight:600;min-height:
       <p class="src">Opisy funkcji obszarów i komórek oparto na podręcznikowej wiedzy z neuroanatomii (np. Kandel i in., <i>Principles of Neural Science</i>; Purves i in., <i>Neuroscience</i>) oraz na notatkach z wykładów z neurofizjologii i psychiatrii. Kody według ICD-11 (WHO).</p>
     </div>
   </section>
-  <section class="tabpanel" id="tab-json" hidden>
+  <section class="tabpanel" role="tabpanel" aria-labelledby="tabbtn-json" id="tab-json" hidden>
     <p class="lead">Cała zawartość modułu jako jeden obiekt JSON (obszary, zaburzenia z kodami ICD-11, komórki, szlaki, sieci, leki, źródła).</p>
     <div class="copyrow"><button class="btn" id="copyjson">Kopiuj JSON</button><span class="ok" id="copyok"></span></div>
     <pre id="jsonpre"></pre>
@@ -412,7 +421,7 @@ details.more summary{cursor:pointer;font-size:13.5px;font-weight:600;min-height:
 <script src="lib/three.min.js"></script>
 <script src="lib/OrbitControls.js"></script>
 <script>/*DATA*/</script>
-<script>/*GEO*/</script>
+<script src="geo.js"></script>
 <script>/*EXTRAS*/</script>
 <script>/*APP*/</script>
 </body>

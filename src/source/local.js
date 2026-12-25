@@ -26,6 +26,10 @@ export async function hasAccess() {
   return true
 }
 
+export async function loadCached() {
+  return initialContent
+}
+
 export async function loadContent() {
   return initialContent
 }

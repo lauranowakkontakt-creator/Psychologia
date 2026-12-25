@@ -2,7 +2,7 @@
    Wklej/importuj globalnie (np. w main.ts / index.css).
    Motyw ustawia atrybut na <html>: data-theme="night" | "day". */
 
-@import url("https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&display=swap");
+/* Czcionki Geist i Newsreader: public/fonts/fonts.css (podpięte w index.html). */
 
 :root {
   --font-ui: "Geist", system-ui, sans-serif;

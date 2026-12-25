@@ -9,7 +9,7 @@ const REGIONS = {
   parietal: {
     name: "Płat ciemieniowy", latin: "Lobus parietalis", group: "Płaty kory",
     functions: ["Czucie somatyczne: dotyk, ból, temperatura, czucie głębokie", "Orientacja przestrzenna i integracja zmysłów", "Uwaga przestrzenna (zwłaszcza prawa półkula)", "Liczenie, czytanie i pisanie (zakręt kątowy i nadbrzeżny)"],
-    lesion: "Zaniedbywanie połowicze stronnej przestrzeni (zwykle po uszkodzeniu prawej półkuli), apraksja, zespół Gerstmanna (lewa).",
+    lesion: "Zaniedbywanie stronne: pomijanie jednej połowy przestrzeni (zwykle po uszkodzeniu prawej półkuli), apraksja, zespół Gerstmanna (lewa).",
     chem: "Głównie glutaminian/GABA; modulacja noradrenergiczna uwagi."
   },
   temporal: {
@@ -86,7 +86,7 @@ const REGIONS = {
     chem: "Zawiera neurony von Economo (przednia wyspa)."
   },
   tpj: {
-    name: "Złącze skroniowo-ciemieniowe / zakręt kątowy", latin: "Junctio temporoparietalis, gyrus angularis (BA39)", group: "Kora ciemieniowa",
+    name: "Złącze skroniowo-ciemieniowe i zakręt kątowy (TPJ)", latin: "Junctio temporoparietalis, gyrus angularis et supramarginalis (BA39/40)", group: "Kora ciemieniowa",
     functions: ["Teoria umysłu: przypisywanie przekonań innym", "Rozróżnianie siebie i innych, poczucie umiejscowienia w ciele", "Czytanie, semantyka, liczenie", "Węzeł sieci domyślnej (DMN)"],
     lesion: "Aleksja z agrafią; stymulacja elektryczna potrafi wywołać doświadczenie „poza ciałem”.",
     chem: "—"
@@ -124,7 +124,7 @@ const REGIONS = {
   },
   thalamus: {
     name: "Wzgórze", latin: "Thalamus", group: "Międzymózgowie",
-    functions: ["Stacja przekaźnikowa i filtr dla prawie wszystkich zmysłów (poza węchem) w drodze do kory", "Uwaga, czuwanie, rytm snu", "Węzeł pętli korowo-prążkowiowo-wzgórzowych (CSTC)", "Ciało kolankowate boczne przekazuje wzrok, przyśrodkowe słuch", "Jedyny zmysł, który omija wzgórze w drodze do kory, to węch"],
+    functions: ["Stacja przekaźnikowa i filtr dla prawie wszystkich zmysłów (poza węchem) w drodze do kory", "Uwaga, czuwanie, rytm snu", "Węzeł pętli korowo-prążkowiowo-wzgórzowych (CSTC)", "Ciało kolankowate boczne przekazuje wzrok, przyśrodkowe słuch"],
     lesion: "Zaburzenia czucia, ból wzgórzowy, amnezja (jądra przednie), zaburzenia świadomości.",
     chem: "Neurony przekaźnikowe (glutaminian); jądro siatkowate wzgórza (GABA) bramkuje przepływ informacji do kory."
   },
@@ -132,13 +132,13 @@ const REGIONS = {
     name: "Podwzgórze", latin: "Hypothalamus", group: "Międzymózgowie",
     functions: ["Homeostaza: głód, pragnienie, temperatura", "Oś stresu HPA: wydziela CRH", "Rytm dobowy (jądro nadskrzyżowaniowe)", "Zachowania seksualne, agresja, sen (oreksyna)"],
     lesion: "Zaburzenia łaknienia, termoregulacji, snu; narkolepsja przy utracie neuronów oreksynowych.",
-    chem: "Oksytocyna, wazopresyna, CRH, oreksyna, histamina (jądro guzowo-suteczkowe)."
+    chem: "Oksytocyna, wazopresyna, CRH, oreksyna, histamina (jądro guzowo-suteczkowate)."
   },
   pituitary: {
     name: "Przysadka", latin: "Hypophysis", group: "Gruczoł wydzielania wewnętrznego",
     functions: ["Pod kontrolą podwzgórza wydziela ACTH (stres), TSH, prolaktynę, hormony płciowe i wzrostu", "Część tylna uwalnia oksytocynę i wazopresynę"],
     lesion: "Zaburzenia hormonalne; hiperprolaktynemia jako efekt uboczny leków blokujących D2.",
-    chem: "Dopamina z podwzgórza hamuje wydzielanie prolaktyny (szlak guzkowo-lejkowy)."
+    chem: "Dopamina z podwzgórza hamuje wydzielanie prolaktyny (szlak guzowo-lejkowy)."
   },
   pallidum: {
     name: "Gałka blada", latin: "Globus pallidus", group: "Jądra podstawy",
@@ -529,7 +529,7 @@ const CELLS = [
   { name: "Interneurony GABA: parwalbumina (PV)", where: "Cała kora, hipokamp", what: "Szybko wyładowujące komórki koszyczkowe; synchronizują rytm gamma potrzebny do pamięci roboczej. Ich dysfunkcję wiąże się ze schizofrenią.", type: "neuron" },
   { name: "Interneurony GABA: somatostatyna (SST) i VIP", where: "Kora", what: "SST hamują dendryty komórek piramidowych, VIP hamują inne interneurony (odhamowanie). Mniej SST znajdowano w korze w depresji.", type: "neuron" },
   { name: "Średni kolczasty neuron (MSN)", where: "Prążkowie, jądro półleżące", what: "Ok. 95% neuronów prążkowia, hamujące (GABA). Typ D1 tworzy drogę bezpośrednią („idź”), typ D2 pośrednią („stop”). Na D2 działają leki przeciwpsychotyczne.", type: "neuron" },
-  { name: "Neurony dopaminergiczne", where: "Pole brzuszne nakrywki (VTA), istota czarna, podwzgórze", what: "Kodują błąd przewidywania nagrody. Szlaki: mezolimbiczny, mezokortykalny, nigrostriatalny, guzkowo-lejkowy.", type: "neuron" },
+  { name: "Neurony dopaminergiczne", where: "Pole brzuszne nakrywki (VTA), istota czarna, podwzgórze", what: "Kodują błąd przewidywania nagrody. Szlaki: mezolimbiczny, mezokortykalny, nigrostriatalny, guzowo-lejkowy.", type: "neuron" },
   { name: "Neurony serotoninergiczne", where: "Jądra szwu (pień mózgu)", what: "Kilkaset tysięcy komórek unerwia cały mózg. Nastrój, impulsywność, sen, łaknienie.", type: "neuron" },
   { name: "Neurony noradrenergiczne", where: "Miejsce sinawe (most)", what: "Ok. 50 tys. komórek po każdej stronie. Czujność, stres, uwaga.", type: "neuron" },
   { name: "Neurony cholinergiczne", where: "Jądro podstawne Meynerta, przegroda, pień mózgu; interneurony prążkowia", what: "Uwaga, pamięć, sen REM. Giną w chorobie Alzheimera.", type: "neuron" },
@@ -547,26 +547,26 @@ const CELLS = [
 
 const PATHWAYS = [
   { id: "da", name: "Dopamina", color: "#ff4d8d", sourceText: "pole brzuszne nakrywki (VTA), istota czarna, podwzgórze",
-    role: "Ruch (istota czarna) oraz chcenie i przewidywanie nagrody (VTA). Neurony reagują na nieoczekiwaną nagrodę, a po nauce na sygnał, który ją zapowiada. To nie jest „cząsteczka przyjemności”, tylko sygnał „warto po to sięgnąć”.",
+    role: "Ruch (istota czarna) oraz chcenie i przewidywanie nagrody (VTA). Neurony reagują na nieoczekiwaną nagrodę, a po nauce na sygnał, który ją zapowiada. Dopamina bywa nazywana „cząsteczką przyjemności”, ale trafniej opisuje ją sygnał „warto po to sięgnąć”.",
     receptors: "Receptory metabotropowe D1–D5: działają wolno, ale długo. Na D2 działają leki przeciwpsychotyczne.",
     disorders: ["scz", "adhd", "sud", "mdd", "tic"],
     routes: [
-      { from: "vta", to: "s_accumbens", name: "Szlak mezolimbiczny", label: "VTA → jądro półleżące", effect: "Motywacja i nagroda. Nadmiar dopaminy: objawy wytwórcze w psychozie (urojenia, omamy). Tu schodzą się wszystkie substancje uzależniające.", via: [[3, -6, -11], [6, 5, -9]] },
-      { from: "vta", to: "medialorbitofrontal", name: "Szlak mezokortykalny", label: "VTA → przyśrodkowa kora przedczołowa", effect: "Funkcje poznawcze i planowanie. Niedobór: objawy negatywne i poznawcze w schizofrenii.", via: [[4, 0, -4], [5, 22, 2]] },
-      { from: "vta", to: "rostralmiddlefrontal", name: "Szlak mezokortykalny", label: "VTA → grzbietowo-boczna kora przedczołowa (DLPFC)", effect: "Pamięć robocza; optimum dopaminowe, za mało i za dużo pogarsza wyniki.", via: [[8, 2, 0], [20, 30, 20]] },
-      { from: "sn", to: "s_caudate", name: "Szlak czarno-prążkowiowy", label: "istota czarna → jądro ogoniaste", effect: "Ruch i nawyki. Utrata neuronów: choroba Parkinsona.", via: [[-4, -10, -4]] },
-      { from: "sn", to: "s_putamen", name: "Szlak czarno-prążkowiowy", label: "istota czarna → skorupa", effect: "Blokada przez leki przeciwpsychotyczne daje parkinsonizm lekowy, akatyzję i późne dyskinezy.", via: [[-12, -10, -6]] },
-      { from: "hypothalamus", to: "pituitary", name: "Szlak guzowo-lejkowy", label: "podwzgórze → przysadka", effect: "Dopamina hamuje wydzielanie prolaktyny. Blokada D2 podnosi prolaktynę (mlekotok, zaburzenia miesiączkowania)." }
+      { from: "vta", to: "s_accumbens", name: "Szlak mezolimbiczny", label: "VTA → jądro półleżące", effect: "Motywacja i nagroda. Nadmiar dopaminy: objawy wytwórcze w psychozie (urojenia, omamy). Tu schodzą się wszystkie substancje uzależniające.", via: [[-5, -6, -11], [-8, 4, -10]] },
+      { from: "vta", to: "medialorbitofrontal", name: "Szlak mezokortykalny", label: "VTA → przyśrodkowa kora przedczołowa", effect: "Funkcje poznawcze i planowanie. Niedobór: objawy negatywne i poznawcze w schizofrenii.", via: [[-6, -2, -10], [-7, 22, -10]] },
+      { from: "vta", to: "rostralmiddlefrontal", name: "Szlak mezokortykalny", label: "VTA → grzbietowo-boczna kora przedczołowa (DLPFC)", effect: "Pamięć robocza; optimum dopaminowe, za mało i za dużo pogarsza wyniki.", via: [[-8, 0, -6], [-20, 26, 6]] },
+      { from: "sn", to: "s_caudate", name: "Szlak czarno-prążkowiowy", label: "istota czarna → jądro ogoniaste", effect: "Ruch i nawyki. Utrata neuronów: choroba Parkinsona.", via: [[-13, -8, -3]] },
+      { from: "sn", to: "s_putamen", name: "Szlak czarno-prążkowiowy", label: "istota czarna → skorupa", effect: "Blokada przez leki przeciwpsychotyczne daje parkinsonizm lekowy, akatyzję i późne dyskinezy.", via: [[-18, -10, -6]] },
+      { from: "hypothalamus", to: "pituitary", name: "Szlak guzowo-lejkowy", label: "podwzgórze → przysadka", effect: "Dopamina hamuje wydzielanie prolaktyny. Blokada D2 podnosi prolaktynę (mlekotok, zaburzenia miesiączkowania).", via: [[0, 1, -19]] }
     ] },
   { id: "5ht", name: "Serotonina", color: "#9b6bff", sourceText: "jądra szwu w pniu mózgu",
-    role: "Nastrój, sen, apetyt, impulsywność, ból. Największy układ przekaźnikowy: kilkaset tysięcy neuronów unerwia cały mózg i rdzeń, a siedem klas receptorów daje bardzo różne efekty. Ok. 80% serotoniny w organizmie jest w jelitach.",
+    role: "Nastrój, sen, apetyt, impulsywność, ból. Największy układ przekaźnikowy: kilkaset tysięcy neuronów unerwia cały mózg i rdzeń, a siedem klas receptorów daje bardzo różne efekty. Ok. 90% serotoniny w organizmie jest w jelitach.",
     receptors: "Siedem klas receptorów 5-HT; prawie wszystkie metabotropowe. Receptor 5-HT2A jest celem psychodelików.",
     disorders: ["mdd", "anx", "ocd", "bn", "bpd"],
     routes: [
-      { from: "raphe", to: "superiorfrontal", name: "Szlak wstępujący", label: "jądra szwu → kora czołowa", effect: "Nastrój i kontrola impulsów. Niski obrót serotoniny wiąże się z impulsywną agresją.", via: [[2, -10, -10], [-4, 20, 30]] },
-      { from: "raphe", to: "s_hippocampus", name: "Szlak wstępujący", label: "jądra szwu → hipokamp", effect: "Pamięć i neuroplastyczność; długo trwały efekt przewlekłego leczenia SSRI.", via: [[-6, -22, -14]] },
+      { from: "raphe", to: "superiorfrontal", name: "Szlak wstępujący", label: "jądra szwu → kora czołowa", effect: "Nastrój i kontrola impulsów. Niski obrót serotoniny wiąże się z impulsywną agresją.", via: [[-5, -6, -11], [-7, 30, -4], [-8, 44, 18]] },
+      { from: "raphe", to: "s_hippocampus", name: "Szlak wstępujący", label: "jądra szwu → hipokamp", effect: "Pamięć i neuroplastyczność; długo trwały efekt przewlekłego leczenia SSRI.", via: [[-12, -26, -16]] },
       { from: "raphe", to: "s_amygdala", name: "Szlak wstępujący", label: "jądra szwu → ciało migdałowate", effect: "Modulacja reakcji lękowej.", via: [[-8, -18, -16]] },
-      { from: "raphe", to: "superiorparietal", name: "Szlak wstępujący", label: "jądra szwu → kora ciemieniowa", effect: "Rozproszone unerwienie całej kory.", via: [[-2, -40, 6]] },
+      { from: "raphe", to: "superiorparietal", name: "Szlak wstępujący", label: "jądra szwu → kora ciemieniowa", effect: "Rozproszone unerwienie całej kory.", via: [[-8, -38, 8], [-14, -52, 30]] },
       { from: "raphe", to: "cerebellum", name: "Szlak zstępujący", label: "jądra szwu → móżdżek", effect: "Modulacja ruchu i funkcji móżdżku.", via: [[-6, -45, -22]] }
     ] },
   { id: "na", name: "Noradrenalina", color: "#ff9f1c", sourceText: "miejsce sinawe w moście",
@@ -574,11 +574,11 @@ const PATHWAYS = [
     receptors: "Receptory α1, α2 i β, metabotropowe. Prazosyna (α1) i klonidyna (α2) łagodzą nadmierne pobudzenie.",
     disorders: ["anx", "ptsd", "adhd", "mdd"],
     routes: [
-      { from: "lc", to: "rostralmiddlefrontal", name: "Szlak wstępujący", label: "miejsce sinawe → kora przedczołowa", effect: "Uwaga i pamięć robocza; nadmiar w stresie wyłącza myślenie przedczołowe.", via: [[8, -30, -10], [24, 20, 24]] },
+      { from: "lc", to: "rostralmiddlefrontal", name: "Szlak wstępujący", label: "miejsce sinawe → kora przedczołowa", effect: "Uwaga i pamięć robocza; nadmiar w stresie wyłącza myślenie przedczołowe.", via: [[-6, -12, -12], [-16, 24, 4]] },
       { from: "lc", to: "s_thalamus", name: "Szlak wstępujący", label: "miejsce sinawe → wzgórze", effect: "Czuwanie i filtrowanie bodźców.", via: [[-4, -30, -14]] },
       { from: "lc", to: "s_hippocampus", name: "Szlak wstępujący", label: "miejsce sinawe → hipokamp", effect: "Utrwalanie wspomnień o silnym ładunku emocjonalnym.", via: [[-12, -30, -18]] },
       { from: "lc", to: "s_amygdala", name: "Szlak wstępujący", label: "miejsce sinawe → ciało migdałowate", effect: "Nadmierna czujność, koszmary i wzmożone pobudzenie w PTSD.", via: [[-12, -22, -18]] },
-      { from: "lc", to: "inferiorparietal", name: "Szlak wstępujący", label: "miejsce sinawe → kora ciemieniowa", effect: "Czujność i uwaga przestrzenna.", via: [[-4, -45, -4]] },
+      { from: "lc", to: "inferiorparietal", name: "Szlak wstępujący", label: "miejsce sinawe → kora ciemieniowa", effect: "Czujność i uwaga przestrzenna.", via: [[-12, -44, -2], [-28, -56, 18]] },
       { from: "lc", to: "cerebellum", name: "Szlak zstępujący", label: "miejsce sinawe → móżdżek", effect: "Modulacja pracy móżdżku.", via: [[-8, -50, -26]] }
     ] },
   { id: "ach", name: "Acetylocholina", color: "#2fd07a", sourceText: "jądro podstawne Meynerta, przegroda, pień mózgu; poza mózgiem nerwy ruchowe i przywspółczulne",
@@ -643,7 +643,7 @@ const DRUGS = [
     use: "Depresja (rzadko, gdy inne leki zawiodły).", note: "Ryzyko przełomu nadciśnieniowego z tyraminą z jedzenia (sery, wędzonki) i interakcji z innymi lekami." },
   { id: "tlpd", name: "Trójpierścieniowe (TLPD)", group: "Przeciwdepresyjne", examples: "amitryptylina", nt: ["5ht", "na"], mode: "reuptake",
     action: "Blokują wychwyt serotoniny i noradrenaliny, a przy tym wiele innych receptorów (stąd dużo działań niepożądanych).",
-    use: "Depresja, ból neuropatyczny, bezsenność.", note: "Skuteczne, lecz obciążają serce, mogą nasilać jaskrę i tyć." },
+    use: "Depresja, ból neuropatyczny, bezsenność.", note: "Skuteczne, lecz obciążają serce, mogą nasilać jaskrę i powodować tycie." },
   { id: "ketamina", name: "Ketamina i esketamina", group: "Przeciwdepresyjne", examples: "ketamina, esketamina", nt: ["glu"], mode: "antagonist",
     action: "Blokują receptor NMDA dla glutaminianu.",
     use: "Szybko działająca terapia depresji lekoopornej.", note: "Efekt pojawia się w godzinach lub dniach. Wiąże się z odbudową synaps zniszczonych przez stres i depresję." },
@@ -651,7 +651,7 @@ const DRUGS = [
     action: "Głównie blokada receptora D2. Blokada w drodze mezolimbicznej łagodzi objawy wytwórcze.",
     use: "Schizofrenia i inne psychozy.", note: "Blokada drogi czarno-prążkowiowej daje objawy pozapiramidowe (parkinsonizm, akatyzja, dyskinezy), a guzowo-lejkowej – nadmiar prolaktyny. Groźny jest złośliwy zespół neuroleptyczny: sztywność, gorączka, zaburzenia świadomości." },
   { id: "neuroleptyki2", name: "Neuroleptyki II generacji", group: "Przeciwpsychotyczne", examples: "olanzapina, kwetiapina, risperidon, arypiprazol", nt: ["da", "5ht"], mode: "antagonist",
-    action: "Blokują D2 oraz receptory serotoninowe (5-HT2A).",
+    action: "Blokują D2 oraz receptory serotoninowe (5-HT2A); arypiprazol jest częściowym agonistą D2.",
     use: "Schizofrenia, choroba dwubiegunowa, zaburzenia zachowania w otępieniu.", note: "Lepiej działają na objawy negatywne, ale częściej dają tycie i zespół metaboliczny. Niedobór dopaminy w drodze mezokortykalnej (objawy negatywne) trudno wyrównać blokadą D2." },
   { id: "benzo", name: "Benzodiazepiny", group: "Przeciwlękowe i nasenne", examples: "diazepam, alprazolam, klonazepam", nt: ["gaba"], mode: "agonist",
     action: "Wzmacniają działanie GABA na receptorze GABA-A (ten sam receptor, na który działa alkohol).",
@@ -667,7 +667,7 @@ const DRUGS = [
     use: "Umiarkowane i ciężkie otępienie w chorobie Alzheimera.", note: "Stosowana osobno lub z inhibitorem acetylocholinesterazy." },
   { id: "lit", name: "Lit i stabilizatory nastroju", group: "Stabilizatory", examples: "lit, walproinian, karbamazepina, lamotrygina", nt: [], mode: "none",
     action: "Działają głównie wewnątrz komórki (np. hamowanie GSK-3 przez lit), nie na jeden przekaźnik.",
-    use: "Choroba afektywna dwubiegunowa.", note: "Lit jest jedynym lekiem o udowodnionym działaniu przeciwsamobójczym; wymaga kontroli stężenia we krwi. Walproiniany są przeciwwskazane w ciąży." },
+    use: "Choroba afektywna dwubiegunowa.", note: "Lit zmniejsza ryzyko samobójstwa w zaburzeniach nastroju (w schizofrenii podobnie działa klozapina); wymaga kontroli stężenia we krwi. Walproiniany są przeciwwskazane w ciąży." },
   { id: "alkohol", name: "Alkohol", group: "Substancje psychoaktywne", examples: "etanol", nt: ["gaba", "glu", "da"], mode: "agonist",
     action: "Wzmacnia hamujące receptory GABA-A i osłabia pobudzające NMDA, a przez to podnosi dopaminę w układzie nagrody.",
     use: "Brak zastosowania leczniczego.", note: "Przewlekłe picie zmniejsza liczbę receptorów GABA; stąd drgawki i pobudzenie przy odstawieniu." },
@@ -703,7 +703,7 @@ const SOURCES = {
   shaw2007: ["Shaw i in. (2007). Attention-deficit/hyperactivity disorder is characterized by a delay in cortical maturation. PNAS, 104, 19649–19654.", "https://doi.org/10.1073/pnas.0707741104"],
   walton2022: ["Walton i in. (2022). Brain structure in acutely underweight and partially weight-restored individuals with anorexia nervosa (ENIGMA Eating Disorders). Biological Psychiatry, 92, 730–738.", "https://doi.org/10.1016/j.biopsych.2022.04.022"],
   koob2010: ["Koob & Volkow (2010). Neurocircuitry of addiction. Neuropsychopharmacology, 35, 217–238.", "https://pmc.ncbi.nlm.nih.gov/articles/PMC2805560"],
-  koob2016: ["Koob & Volkow (2016). Neurobiology of addiction: a neurocircuitry analysis. Lancet Psychiatry, 3, 760–773.", "https://pmc.ncbi.nlm.nih.gov/articles/6135092/"],
+  koob2016: ["Koob & Volkow (2016). Neurobiology of addiction: a neurocircuitry analysis. Lancet Psychiatry, 3, 760–773.", "https://pmc.ncbi.nlm.nih.gov/articles/PMC6135092/"],
   schulze2016: ["Schulze, Schmahl & Niedtfeld (2016). Neural correlates of disturbed emotion processing in borderline personality disorder: a multimodal meta-analysis. Biological Psychiatry, 79, 97–106.", "https://doi.org/10.1016/j.biopsych.2015.03.027"],
   dacosta2021: ["Fernandes da Costa i in. (2021). Parsing variability in borderline personality disorder: a meta-analysis of neuroimaging studies. Translational Psychiatry, 11, 314.", "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8144551/"],
   braak1991: ["Braak & Braak (1991). Neuropathological stageing of Alzheimer-related changes. Acta Neuropathologica, 82, 239–259.", "https://doi.org/10.1007/BF00308809"],

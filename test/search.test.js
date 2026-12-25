@@ -59,6 +59,13 @@ test('search: wszystkie słowa muszą wystąpić; nazwa sekcji też się liczy',
   assert.deepEqual(search(index, 'kursy objawy').map((x) => x.title), ['PTSD'])
 })
 
+test('search: limit wyników nie zmienia kolejności, a fragment nadal jest podświetlony', () => {
+  const all = search(index, 'zaloba')
+  const [first] = search(index, 'zaloba', 1)
+  assert.deepEqual(first, all[0])
+  assert.ok(search(index, 'lęk', 1)[0].snippet.some((p) => p.hit))
+})
+
 test('search: puste zapytanie nic nie zwraca', () => {
   assert.deepEqual(search(index, '  '), [])
 })

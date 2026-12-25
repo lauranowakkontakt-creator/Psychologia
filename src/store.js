@@ -25,6 +25,22 @@ export function writeStored(key, value) {
   }
 }
 
+// Stan tylko na czas tego otwarcia aplikacji (np. egzamin w toku).
+export function readSession(key) {
+  try {
+    return JSON.parse(window.sessionStorage.getItem(key))
+  } catch {
+    return null
+  }
+}
+
+export function writeSession(key, value) {
+  try {
+    if (value === undefined) window.sessionStorage.removeItem(key)
+    else window.sessionStorage.setItem(key, JSON.stringify(value))
+  } catch {}
+}
+
 // Kłopoty, o których użytkowniczka powinna wiedzieć (pasek u góry, src/components/ProblemBar.jsx):
 //   'storage' – zapis w pamięci telefonu się nie udał, 'sync' – chmura odrzuciła zapis.
 let problem = null
@@ -59,6 +75,20 @@ const writeListeners = new Set()
 
 function notify(key, value) {
   for (const fn of listeners.get(key) || []) fn(value)
+}
+
+// Zmiana zrobiona w innej karcie tej samej przeglądarki — odśwież ekrany także tutaj.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.storageArea !== window.localStorage || !e.key || !listeners.has(e.key)) return
+    let value
+    try {
+      value = e.newValue === null ? undefined : JSON.parse(e.newValue)
+    } catch {
+      return
+    }
+    if (value !== undefined) notify(e.key, value)
+  })
 }
 
 // Zmiany zrobione w aplikacji (nie te, które przyszły z chmury) — słucha ich

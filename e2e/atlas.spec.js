@@ -86,6 +86,7 @@ test.describe('Atlas mózgu: bot-użytkownik', () => {
 
   test('nazwa przy najechaniu to ta sama nazwa co po kliknięciu', async ({ page }) => {
     test.skip(!!process.env.CI, 'za wolne bez karty graficznej na serwerze CI; sprawdzane lokalnie w npm run check')
+    await page.emulateMedia({ reducedMotion: 'reduce' }) // sprawdzamy nazwy, animacje tylko zajmują procesor
     await openAtlas(page)
     await page.locator('#gl').scrollIntoViewIfNeeded()
     const box = await page.locator('#gl').boundingBox()
@@ -100,8 +101,6 @@ test.describe('Atlas mózgu: bot-użytkownik', () => {
         if (tip.o !== '1') continue
         await page.mouse.click(x, y)
         const title = (await page.locator('#panel h2').textContent()).trim()
-        // kamera leci do wybranego obszaru; czekamy, żeby kolejne najechanie trafiło w ten sam widok
-        await page.waitForTimeout(900)
         expect(tip.t.split(' · d =')[0], `nazwa przy najechaniu (${ix},${iy})`).toBe(title)
         checked++
       }
@@ -161,6 +160,97 @@ test.describe('Atlas mózgu: bot-użytkownik', () => {
     await page.waitForTimeout(1500)
     const after = await page.evaluate(() => window.ATLAS._stats().recolor)
     expect(after - before, 'kolory przeliczane bez powodu').toBeLessThanOrEqual(3)
+  })
+
+  test('każdy wybrany obszar naprawdę widać na modelu', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' }) // kamera od razu na miejscu, bez przelotu
+    await openAtlas(page)
+    const hidden = await page.evaluate(() => {
+      const out = []
+      for (const b of document.querySelectorAll('#reglist [data-reg]')) {
+        b.click()
+        if (window.ATLAS._exposed() < 0.1) out.push(b.dataset.reg)
+      }
+      for (const d of DISORDERS) for (const [id] of d.regions) {
+        document.querySelector(`#tab-dis [data-dis="${d.id}"]`).click()
+        document.querySelector(`#panel [data-reg="${id}"]`).click()
+        if (window.ATLAS._exposed() < 0.1) out.push(`${d.id}: ${id}`)
+      }
+      return out
+    })
+    expect(hidden).toEqual([])
+  })
+
+  test('anatomia: szlaki nie przeskakują na drugą półkulę', async ({ page }) => {
+    await openAtlas(page)
+    expect(await page.evaluate(() => window.ATLAS._routes().filter((r) => r.maxX > 1))).toEqual([])
+  })
+
+  test('podpisy na modelu nie nachodzą na siebie: każda sieć i każdy szlak', async ({ page }) => {
+    await openAtlas(page)
+    const n = await page.locator('#netlist [data-net]').count()
+    const nt = await page.locator('#pw-btns [data-pw]').count()
+    for (let i = 0; i < n + nt; i++) {
+      await page.evaluate(([k, nets]) => {
+        if (k < nets) document.querySelectorAll('#netlist [data-net]')[k].click()
+        else {
+          document.querySelector('#selbar-x').click()
+          document.querySelectorAll('#pw-btns [data-pw]')[k - nets].click()
+        }
+      }, [i, n])
+      await page.waitForTimeout(900) // lot kamery
+      const bad = await page.evaluate(() => {
+        const r = [...document.querySelectorAll('#labels .lbl')].filter((e) => e.offsetWidth).map((e) => ({ t: e.textContent, b: e.getBoundingClientRect() }))
+        return r.flatMap((a, k) => r.slice(k + 1).filter((c) => a.b.left < c.b.right - 1 && c.b.left < a.b.right - 1 && a.b.top < c.b.bottom - 1 && c.b.top < a.b.bottom - 1).map((c) => `${a.t} / ${c.t}`))
+      })
+      expect(bad, `pozycja ${i}`).toEqual([])
+    }
+  })
+
+  test('po zamknięciu przekroju kamera wraca do widoku z boku', async ({ page }) => {
+    await openAtlas(page)
+    const start = await page.evaluate(() => window.ATLAS._camera())
+    await page.locator('#sec-axis [data-axis="y"]').click()
+    await page.waitForTimeout(900)
+    expect(await page.evaluate(() => window.ATLAS._camera())).not.toEqual(start)
+    await page.locator('#sec-axis').getByRole('button', { name: 'Brak' }).click()
+    await expect.poll(() => page.evaluate(() => window.ATLAS._camera().map(Math.round)), { timeout: 15_000 }).toEqual(start.map(Math.round))
+  })
+
+  test('szukanie obszaru działa bez polskich znaków', async ({ page }) => {
+    await openAtlas(page)
+    await page.locator('#tabs [data-tab="reg"]').click()
+    await page.locator('#regsearch').fill('migdalowate')
+    await expect(page.locator('#reglist [data-reg]').first()).toContainText('Ciało migdałowate')
+  })
+
+  test('bez WebGL atlas przechodzi na przekroje 2D', async ({ page }) => {
+    await page.addInitScript(() => {
+      const get = HTMLCanvasElement.prototype.getContext
+      HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+        return /webgl/.test(kind) ? null : get.call(this, kind, ...rest)
+      }
+    })
+    await openAtlas(page)
+    await expect(page.locator('#no3d')).toBeVisible()
+    await expect(page.locator('#flat .fr').first()).toBeAttached()
+    await page.locator('#tab-dis [data-dis="adhd"]').click()
+    await expect(page.locator('#panel h2')).toContainText('ADHD')
+  })
+
+  test('zaznaczenie po chwili przestaje pulsować i model się już nie rysuje', async ({ page }) => {
+    await openAtlas(page)
+    const renders = () => page.evaluate(() => window.ATLAS._stats().render)
+    await page.locator('#gl').scrollIntoViewIfNeeded() // poza ekranem model i tak się nie rysuje
+    const start = await renders()
+    await page.locator('#reglist [data-reg="hippocampus"]').dispatchEvent('click')
+    await page.locator('#gl').scrollIntoViewIfNeeded()
+    await expect.poll(async () => {
+      const before = await renders()
+      await page.waitForTimeout(1000)
+      return (await renders()) - before
+    }, { timeout: 40_000 }).toBe(0)
+    expect(await renders(), 'zaznaczenie w ogóle się nie narysowało').toBeGreaterThan(start)
   })
 
   for (const theme of ['night', 'day']) {

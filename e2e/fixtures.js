@@ -19,7 +19,6 @@ export const ALL_TOPICS_TIMEOUT = 30_000 + topics.length * 1_000
 
 // Każdy test:
 //  - zaczyna z czystą pamięcią przeglądarki i wybranym motywem (domyślnie noc),
-//  - dostaje puste czcionki Google zamiast pobierania (szybciej, bez internetu),
 //  - kończy się błędem, jeśli w konsoli pojawił się błąd strony.
 export const test = base.extend({
   theme: ['night', { option: true }],
@@ -30,9 +29,6 @@ export const test = base.extend({
     page.on('console', (m) => {
       if (m.type() === 'error') errors.push(`console: ${m.text()}`)
     })
-    await page.route(/fonts\.(googleapis|gstatic)\.com/, (route) =>
-      route.fulfill({ status: 200, contentType: 'text/css', body: '' }),
-    )
     await page.addInitScript((t) => {
       if (!sessionStorage.getItem('e2e-started')) {
         sessionStorage.setItem('e2e-started', '1')
