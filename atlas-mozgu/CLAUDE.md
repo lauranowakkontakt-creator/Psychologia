@@ -15,7 +15,7 @@ Moduł edukacyjny do aplikacji psychologicznej Laury (dla studentów i młodych 
 - Sieci: węzły z etykietami i połączeniami; zaznaczenie obszaru pulsuje, kamera leci do widoku odpowiedniego dla obszaru.
 - Treści uzupełnione z notatek z wykładów (neurofizjologia, psychiatria): sieci DAN/VAN, obwód Papeza, ciała kolankowate i suteczkowate, neurony lustrzane, komórki Schwanna, lateralizacja kory przedczołowej.
 - `src/meaning.js`: `MEANING` (opis „co to znaczy” dla każdej pary zaburzenie:obszar) i `PW_NOTES` (jak zaburzenie wiąże się ze szlakiem). Każda para w `DISORDERS` musi mieć wpis w `MEANING` (pilnuje tego `e2e/atlas.spec.js`).
-- Zaznaczenie obszaru to świecąca nakładka (`updateSelOverlay`), a rysowanie jest na żądanie (render tylko przy zmianie), żeby nie obciążać telefonu.
+- Zaznaczenie obszaru to świecąca nakładka (`updateSelOverlay`), a rysowanie jest na żądanie (render tylko przy zmianie), żeby nie obciążać telefonu. Puls gaśnie po 4 s (`pulsing`), stale rysują się tylko płynące szlaki.
 - Wybrane zaburzenie zostaje jako kontekst przy klikaniu obszarów i szlaków; szlaki w panelu zaburzenia pokazują się tylko, gdy `PATHWAYS[].disorders` je wymienia.
 - Po zmianach w `src/` zawsze `python3 scripts/build.py` (kopiuje też do `../public/atlas/`, razem z `lib/`).
 - three.js r128 i OrbitControls są w `lib/` (bez CDN): atlas działa bez internetu, pilnuje tego `e2e/boty.spec.js`.

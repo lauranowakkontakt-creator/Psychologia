@@ -86,6 +86,7 @@ test.describe('Atlas mózgu: bot-użytkownik', () => {
 
   test('nazwa przy najechaniu to ta sama nazwa co po kliknięciu', async ({ page }) => {
     test.skip(!!process.env.CI, 'za wolne bez karty graficznej na serwerze CI; sprawdzane lokalnie w npm run check')
+    await page.emulateMedia({ reducedMotion: 'reduce' }) // sprawdzamy nazwy, animacje tylko zajmują procesor
     await openAtlas(page)
     await page.locator('#gl').scrollIntoViewIfNeeded()
     const box = await page.locator('#gl').boundingBox()
@@ -235,6 +236,21 @@ test.describe('Atlas mózgu: bot-użytkownik', () => {
     await expect(page.locator('#flat .fr').first()).toBeAttached()
     await page.locator('#tab-dis [data-dis="adhd"]').click()
     await expect(page.locator('#panel h2')).toContainText('ADHD')
+  })
+
+  test('zaznaczenie po chwili przestaje pulsować i model się już nie rysuje', async ({ page }) => {
+    await openAtlas(page)
+    const renders = () => page.evaluate(() => window.ATLAS._stats().render)
+    await page.locator('#gl').scrollIntoViewIfNeeded() // poza ekranem model i tak się nie rysuje
+    const start = await renders()
+    await page.locator('#reglist [data-reg="hippocampus"]').dispatchEvent('click')
+    await page.locator('#gl').scrollIntoViewIfNeeded()
+    await expect.poll(async () => {
+      const before = await renders()
+      await page.waitForTimeout(1000)
+      return (await renders()) - before
+    }, { timeout: 40_000 }).toBe(0)
+    expect(await renders(), 'zaznaczenie w ogóle się nie narysowało').toBeGreaterThan(start)
   })
 
   for (const theme of ['night', 'day']) {
